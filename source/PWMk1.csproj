@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>PWMk1</AssemblyName>
+    <RootNamespace>PWMk1</RootNamespace>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>11.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <!-- game root = two levels up from PWMk1/src -->
+    <GameRoot Condition="'$(GameRoot)' == ''">$(MSBuildThisFileDirectory)../../</GameRoot>
+    <Managed>$(GameRoot)Sea Power_Data/Managed/</Managed>
+    <!-- Steam Workshop item 3380210757 (AnchorChain), normally steamapps/workshop/content/1286220/3380210757 -->
+    <AnchorChainDir Condition="'$(AnchorChainDir)' == ''">$(GameRoot)../../workshop/content/1286220/3380210757/</AnchorChainDir>
+    <!-- no Anchor Chain subscribed: build against the Anchor Chain library Keel (Workshop 3835527459) ships -->
+    <AnchorChainDll Condition="'$(AnchorChainDll)' == ''">$(AnchorChainDir)AnchorChain.dll</AnchorChainDll>
+    <AnchorChainDll Condition="!Exists('$(AnchorChainDll)')">$(GameRoot)../../workshop/content/1286220/3835527459/lib/AnchorChain.keel.bin</AnchorChainDll>
+    <!-- staging folder; copy its contents to Sea Power_Data/StreamingAssets/PWMk1/ to install -->
+    <OutDir>$(MSBuildThisFileDirectory)../build/</OutDir>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DebugType>none</DebugType>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="AnchorChain"><HintPath>$(AnchorChainDll)</HintPath><Private>false</Private></Reference>
+    <Reference Include="BepInEx"><HintPath>$(GameRoot)BepInEx/core/BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(GameRoot)BepInEx/core/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Seapower-Scripts"><HintPath>$(Managed)Seapower-Scripts.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Unity.Entities"><HintPath>$(Managed)Unity.Entities.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Unity.Collections"><HintPath>$(Managed)Unity.Collections.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Unity.Mathematics"><HintPath>$(Managed)Unity.Mathematics.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Assets"><HintPath>$(Managed)Assets.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(Managed)UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(Managed)UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.ParticleSystemModule"><HintPath>$(Managed)UnityEngine.ParticleSystemModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(Managed)UnityEngine.PhysicsModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.AudioModule"><HintPath>$(Managed)UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(Managed)UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(Managed)UnityEngine.InputLegacyModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.ScreenCaptureModule"><HintPath>$(Managed)UnityEngine.ScreenCaptureModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(Managed)UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="ParadoxNotion"><HintPath>$(Managed)ParadoxNotion.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UniRx"><HintPath>$(Managed)UniRx.dll</HintPath><Private>false</Private></Reference>
+    <!-- Sensor View (soft dependency, src/SensorViewLink.cs): built against the installed dll, not shipped -->
+    <Reference Include="SensorView"><HintPath>$(GameRoot)Sea Power_Data/StreamingAssets/SensorView/SensorView.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Noesis.NoesisGUI"><HintPath>$(Managed)Noesis.NoesisGUI.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <ItemGroup>
+  </ItemGroup>
+</Project>

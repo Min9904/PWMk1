@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using SeaPower;
+using UnityEngine;
+
+namespace PWMk1;
+
+internal sealed class Pulse : MonoBehaviour
+{
+    internal const float Speed = 2720f;
+    const float M = BossWeapons.M;
+    float radius = BossWeapons.ShellFuzeM*M, speed = Speed, size = 1, blast;      // blast: radius of the explosion at the end, 0 = only the corridor
+    internal const float Reach = Speed*10;
+    Aircraft owner;
+    AmmunitionParameters ammo;
+    Vector3 origin, direction;
+    double launched, ended = -1;
+    float length;
+    HashSet<ObjectBase> struck;
+    RailShot shot;                  // the look; outlives this object while its smoke line fades
+    static List<ObjectBase> snapshot;
+    static int frame = -1;
+
+    internal static Vector3 Aim(Vector3 from, ObjectBase target, float speed=Speed)
+    {
+        Vector3 delta=target.transform.position-from;
+        Vector3 velocity=target.UnityVelocityVector;
+        float t=0;
+        for(int i=0;i<6;i++)
+            t=Mathf.Min(Reach/speed,(delta+velocity*t).magnitude/(speed*M));
+        return (delta+velocity*t).normalized;
+    }
+
+    internal static void Launch(Aircraft owner, Vector3 origin, Vector3 direction, AmmunitionParameters ammo, HashSet<ObjectBase> struck=null, float size=1, float speed=Speed, float blast=0)
+    {
+        if(direction.sqrMagnitude<.001f) return;
+        var p=new GameObject("PW pulse").AddComponent<Pulse>();
+        p.owner=owner;
+        p.ammo=ammo;
+        p.origin=origin;
+        p.direction=direction.normalized;
+        p.launched=GameTime.missionElapsedTime;
+        p.struck=struck??new HashSet<ObjectBase>();
+        p.size=size;
+        p.blast=blast*M;
+        p.speed=speed;
+        p.radius*=size;
+        p.shot=RailShot.Create(origin,p.direction,size,speed);
+    }
+
+    void OnDestroy() { if(shot) shot.End(length/M); }
+
+    void Update()
+    {
+        try { Advance(); }
+        catch(Exception e) { Entry.Log?.LogWarning("PW pulse: "+e); Destroy(gameObject); }
+    }
+
+    void Advance()
+    {
+        double now=GameTime.missionElapsedTime;
+        if(now<launched || (ended>=0 && now-ended>=RailShot.Hazard)) { Destroy(gameObject); return; }
+        if(shot) origin=shot.Origin;    // the game may have moved the world's origin
+        if(frame!=Time.frameCount)
+        {
+            snapshot=Beam.Units();
+            frame=Time.frameCount;
+        }
+        if(ended<0)
+        {
+            float next=Mathf.Min(Reach*M,(float)(now-launched)*speed*M);
+            bool contact=false;
+            foreach(var u in snapshot)
+            {
+                if(!Valid(u)) continue;
+                Vector3 delta=u.transform.position-origin;
+                float along=Vector3.Dot(delta,direction);
+                if(along<length || along>next) continue;
+                float r=(u is Vessel ? 35f : 10f)*size*M;
+                if((delta-direction*along).sqrMagnitude>r*r) continue;
+                next=along;
+                contact=true;
+            }
+            length=next;
+            if(contact || now-launched>=Reach/speed)
+            {
+                ended=now;
+                if(shot) shot.End(length/M);
+                if(blast>0)
+                {
+                    RailBlast.Big(origin+direction*length,blast/M);
+                    // whole force in the whole radius, and a little beyond it less and less (0.31.1; they only got one shell's worth each)
+                    Ruin.Blast(origin+direction*length,blast/M,blast/M*1.2f,ammo,owner,"super railgun");
+                }
+                else RailBlast.Spawn(origin+direction*length,size);
+                if(contact) Beam.Explosion(origin+direction*length);
+                Entry.Log?.LogInfo($"PW pulse {(contact?"impact":"airburst")} at {now-launched:F2}s, {length/M:F0}m");
+            }
+        }
+        foreach(var u in snapshot)
+        {
+            if(!Valid(u) || struck.Contains(u)) continue;
+            var delta=u.transform.position-origin;
+            float along=Vector3.Dot(delta,direction);
+            if(along<0 || (ended<0 && along>length)) continue;
+            if((delta-direction*Mathf.Min(length,along)).sqrMagnitude>radius*radius) continue;
+            struck.Add(u);
+            Hit(u);
+        }
+    }
+
+    // weapons of the own side pass (0.26.0): the corridor, 750 m to each side for the super railgun, destroyed the EUFB and the missiles that had just been let go
+    bool Valid(ObjectBase u) => u!=null && u!=owner && !u.IsDestroyed && !u._externalDestructionNotified && !(u is WeaponBase && owner!=null && u._taskforce==owner._taskforce);
+
+    static int Disabled(ObjectBase u)
+    {
+        int count=0;
+        foreach(var s in u._obp._systems) if(s!=null && s.Inoperable.Value) count++;
+        return count;
+    }
+
+    void Hit(ObjectBase u)
+    {
+        if(u is WeaponBase weapon) { if(!Eufb.Is(weapon)) weapon.destroyObject(); return; }
+        if(u is Vessel || u is Submarine)
+        {
+            int before=Disabled(u);
+            var at=u.transform.position+Vector3.up*(2*M);
+            new Blastzone(ammo,at,direction,owner).CreateExplosion(u);
+            Entry.Log?.LogInfo($"PW blast on {u.name}: disabled systems {before} -> {Disabled(u)}, damage {u._overallDamage}, destroyed {u.IsDestroyed}");
+            if(ended<0 || Vector3.Distance(origin+direction*length,at)>Mathf.Max(radius,blast)) { RailBlast.Spawn(at,.7f*size); Beam.Explosion(at); }
+            return;
+        }
+        if(u is LandUnit land) { Ruin.Land(land,origin+direction*length,0,0,blast>0?1:.4f); return; }      // notifyOfHit does nothing to these; an air base takes three beams
+        u.notifyOfHit(default(RaycastHit), AmmunitionParameters.Penetration.Always, AmmunitionParameters.ImpactSize.Large, false, 0f);
+    }
+}

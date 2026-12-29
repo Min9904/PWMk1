@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using SeaPower;
+using UnityEngine;
+
+namespace PWMk1;
+
+// The barrel callback runs once per actual shot, after the native magazine debit. The nose guns only get their sound here; flash and smoke are the game's own (0.30.1).
+[HarmonyPatch(typeof(GunBarrel), "LaunchProjectile")]
+internal static class BarrelPatch
+{
+    // the game's muzzle flash brings a gun sound of its own along (M39): silent, the mod's is played
+    static void Finalizer(bool __state) { if (__state) Hush.End(); }
+
+    static bool Prefix(WeaponSystemGun ____vwsg, Ammunition __0, Vector3 __1, out bool __state)
+    {
+        __state = false;
+        var gun = ____vwsg;
+        string id = gun?._vwp?._systemName;
+        if (id != "PWMk1_ORB" && id != "PWMk1_RAILGUN" && id != "PWMk1_406" && id != SuperRail.Id) return true;
+        try
+        {
+            if (gun._baseObject is not Aircraft ac || !Entry.IsPw(ac._obp)) return true;
+            Entry.Log?.LogInfo($"PW-Mk1 fired {id}");
+            var dir = gun._solutionVector.normalized;
+            if (dir == Vector3.zero) dir = ac.transform.forward;
+            if (id == "PWMk1_ORB")
+            {
+                if (!gun._isAutoEngaging)
+                {
+                    BlueCluster.Deploy(ac, __0._ap);
+                    for (int i = 1; i < BlueCluster.Count; i++) gun.ConsumeRound(__0._ap._ammunitionFileName);       // all nine go at once; the first is counted by the game
+                }
+                return false;
+            }
+            if (id == "PWMk1_406")
+            {
+                Hush.Begin();
+                __state = true;
+                Sfx.Ride(ac.transform, __1, "pwmk1/nose_gun_shot", 1, 4, false, 12);          // 32 voices are all the game has; with 170 the ships' engines (128) took every one of them (0.31.1)
+                return true;
+            }
+            RailBurst.StartBurst(ac,gun._targetObject,__1,dir,__0._ap,id==SuperRail.Id);
+        }
+        catch (Exception e) { Entry.Log?.LogWarning("barrel: " + e); }
+        // The beam replaces the delayed projectile, avoiding a second impact.
+        return id == "PWMk1_406";
+    }
+}
+
+internal static class Beam
+{
+    const float M = BossWeapons.M;
+    static Material light;
+    static Effect impact;
+    internal static Material Light
+    {
+        get
+        {
+            if (!light) light = new Material(Shader.Find("Sprites/Default"));
+            return light;
+        }
+    }
+
+    internal static bool Eligible(ObjectBase u, Taskforce side)
+        => u != null && !u.IsDestroyed && !u._externalDestructionNotified && u._taskforce != null &&
+           u._taskforce != side && side.RelationshipTo(u._taskforce) != RelationsState.Friendly;
+
+    internal static List<ObjectBase> Units()
+    {
+        var all = new List<ObjectBase>();
+        foreach (var tf in new[]{Globals._playerTaskforce, Globals._enemyTaskforce, Globals._neutralTaskforce})
+        {
+            if (tf == null) continue;
+            all.AddRange(tf._taskforceVessels);
+            all.AddRange(tf._taskforceAircraft);
+            all.AddRange(tf._taskforceHelicopters);
+            all.AddRange(tf._taskforceLandUnits);
+            all.AddRange(tf._taskforceSubmarines);
+            all.AddRange(tf._taskforceWeapons);
+        }
+        return all;
+    }
+
+    internal static void Explosion(Vector3 at)
+    {
+        if (impact == null)
+        {
+            var ini = Utils.openIniFile("", "assets/pwmk1/pwmk1_death.ini");
+            if (ini != null) impact = new Effect(ini, "Particles", "BeamImpact");
+        }
+        if (impact != null && impact._isAvailable)
+            SvEffects.Track(Singleton<EffectsManager>.Instance.spawnEffect(new EffectParameters(impact, at, Quaternion.identity, true, 1f)), 20);
+    }
+}
+
+/// <summary>
+/// The Railgun Spheres (Energy Orbs until 0.30.0). Nine lights stay where the aircraft lets them go, scattered all round it. After five seconds each fires five rail beams from its
+/// centre, all 45 of them aimed (27 aimed and 18 at random before that). In the last two seconds the railgun's arcs play around each centre.
+/// </summary>
+internal sealed class BlueCluster : MonoBehaviour
+{
+    const float M = BossWeapons.M;
+    internal const int Count = 9;
+    const int Aimed = 5;
+    const float Charge = 5, Arcs = 2, ArcSize = 8, Near = 550, Far = 850;             // seconds between letting go and firing, seconds of arcs before it, how much bigger than the railgun's; metres from the aircraft
+    Aircraft owner;
+    Taskforce side;
+    double launch;
+    AmmunitionParameters ammo;
+    Anchor place;
+    readonly Glower[] lights = new Glower[Count];
+    readonly RailCharge[] arcs = new RailCharge[Count];
+    bool charging;
+
+    internal static void Deploy(Aircraft ac, AmmunitionParameters ammo)
+    {
+        var group = SvEffects.Track(new GameObject("PW railgun spheres").AddComponent<BlueCluster>());
+        group.owner = ac;
+        group.side = ac._taskforce;
+        group.launch = GameTime.missionElapsedTime;
+        group.ammo = ammo;
+        // They stay where they were let go: the aircraft flies on, the lights hang there, then fire at what is in reach.
+        group.transform.position = ac.transform.position - ac.transform.up * (3*M);
+        group.place = Anchor.At(group.transform.position);
+        group.transform.localScale = Vector3.one*.004f;
+        Entry.Log?.LogInfo($"Railgun spheres deployed from {ac.name}");
+        var spread = UnityEngine.Random.rotationUniform;
+        for(int i=0;i<Count;i++)
+        {
+            var offset = Way(i,Count,spread)*(UnityEngine.Random.Range(Near,Far)*M);       // all round the aircraft, above and below too
+            offset.y = Mathf.Max(offset.y, Needles.Surface(group.transform.position+offset)+60*M-group.transform.position.y);
+            group.lights[i] = Glower.Create(group.transform, offset, i*2);
+        }
+    }
+
+    /// <summary>Directions over the whole sphere: evenly spread (golden spiral), each a little off its place and all turned at random.</summary>
+    static Vector3 Way(int i,int of,Quaternion turn)
+    {
+        float y=1-(i+UnityEngine.Random.value)*2/of, a=(i+UnityEngine.Random.Range(-.3f,.3f))*2.39996f, r=Mathf.Sqrt(Mathf.Max(0,1-y*y));
+        return turn*new Vector3(r*Mathf.Cos(a),y,r*Mathf.Sin(a));
+    }
+
+    void Update()
+    {
+        float age=(float)(GameTime.missionElapsedTime-launch);
+        if(age<0 || side==null) { Destroy(gameObject); return; }
+        if(place.Moved(out var at)) transform.position=at;
+        transform.localScale=Vector3.one*Mathf.SmoothStep(.004f,1f,age/1.6f);
+        if(!charging && age>=Charge-Arcs)
+        {
+            charging=true;
+            for(int i=0;i<Count;i++) arcs[i]=RailCharge.Attach(lights[i].transform,Vector3.zero,Charge-age,ArcSize,true);
+        }
+        if(age<Charge) return;
+        enabled=false;
+        try
+        {
+            var targets=new List<ObjectBase>();
+            foreach(var u in Beam.Units())
+                if(Beam.Eligible(u,side) && (u.transform.position-transform.position).magnitude <= Pulse.Reach*M)
+                    targets.Add(u);
+            targets.Sort((a,b)=>(a.transform.position-transform.position).sqrMagnitude.CompareTo((b.transform.position-transform.position).sqrMagnitude));       // nearest first
+            Entry.Log?.LogInfo($"PW-Mk1 railgun spheres acquired {targets.Count} targets");
+            Sfx.Boom("pwmk1/sphere_fire",transform.position,2,3000,14);                     // 0.31.2, clean room: tools/sfx.py
+            Sfx.Boom("pwmk1/rail_barrage",transform.position,2,3000,16);                   // 0.31.0
+            Shake.At(transform.position,1.5f,2500,1);
+            var struck = new HashSet<ObjectBase>();
+            for(int i=0;targets.Count>0 && i<Count*Aimed;i++)
+            {
+                var start=lights[i%Count].transform.position;
+                Pulse.Launch(owner,start,Pulse.Aim(start,targets[i%targets.Count]),ammo,struck);
+            }
+            foreach(var c in arcs) if(c) c.Shot();
+        }
+        catch(Exception ex) { Entry.Log?.LogWarning("railgun spheres: "+ex); }
+        finally
+        {
+            foreach(var light in lights) if(light) light.Fire();
+            Destroy(gameObject);
+        }
+    }
+}
