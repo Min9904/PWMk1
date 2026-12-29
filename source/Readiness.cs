@@ -73,7 +73,7 @@ internal static class SalvoPatch
     }
 
     static readonly AccessTools.FieldRef<WeaponSystemLauncher,int> Shot=AccessTools.FieldRefAccess<WeaponSystemLauncher,int>("_currentShotInSalvo");
-    static readonly AccessTools.FieldRef<WeaponSystemLauncher,bool> Launching=AccessTools.FieldRefAccess<WeaponSystemLauncher,bool>("_isLaunchingSalvo");
+    internal static readonly AccessTools.FieldRef<WeaponSystemLauncher,bool> Launching=AccessTools.FieldRefAccess<WeaponSystemLauncher,bool>("_isLaunchingSalvo");
 }
 
 // The reload begins right after the shot (0.26.0, for the reload bar). The game starts it only with the next order for a gun that is empty (railguns, orb) and for a

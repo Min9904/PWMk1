@@ -21,13 +21,18 @@ This is my jet, the PW-Mk.I. You may borrow it, mercenary. *"Every safety's comi
 - **Calamity** - 36 cruise missiles from three sides, and the sky turns red. *"This is for the good of the world!"*
 - **EUFB** - a small nuke. *"The earth will turn over a thousand times before your body is dug up."* I did the maths.
 - **20 mm APDS** - shoots down what you send at me. *"Predictable."*
-- **Sonar** - one gigawatt, on a jet. *"You can't run, you can't hide."* Neither can I. Everyone hears it.
+- **Radar and sonar** - one gigawatt each, on a jet. They see everything, all round. *"You can't run, you can't hide."* Neither can I. Everyone hears it.
 
 ## Before you take off
 
 - It dodges incoming missiles by itself, at the last moment.
 - It takes 15 hits to shoot down. When it goes down, it explodes like the EUFB.
 - It has working landing gear. It can land on a carrier if the mission lists the PW-Mk.I in that carrier's air wing.
+
+## In-game AI
+
+- A PW-Mk.I flown by the AI goes for the nearest target and fires whatever is ready.
+- The AI cannot use the nuke (EUFB), the Super Rail Beam or the Calamity. Those are yours only.
 
 ## AI Disclosure
 
@@ -44,15 +49,15 @@ This is my jet, the PW-Mk.I. You may borrow it, mercenary. *"Every safety's comi
 ## Credits
 
 - 3D print model: PetethePyro01 https://www.thingiverse.com/thing:5467164, changed
-- Nuclear explosion effect: from Euromod, changed
+- Nuclear explosion effect: from [Euromod](https://steamcommunity.com/sharedfiles/filedetails/?id=3784474738), changed. You do not need Euromod to play.
 
 ## Setup
 
 ### From the Steam Workshop
 
-1. Subscribe to [Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459), [Euromod - Anchorchain Expansion Pack](https://steamcommunity.com/sharedfiles/filedetails/?id=3784474738) and [PW-Mk.I](https://steamcommunity.com/sharedfiles/filedetails/?id=3865799242).
+1. Subscribe to [Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459) and [PW-Mk.I](https://steamcommunity.com/sharedfiles/filedetails/?id=3865799242).
 2. Set up Keel once, with the game closed: run `KeelSetup.exe` in Keel's folder, `steamapps/workshop/content/1286220/3835527459`.
-3. Start the game, open **Mods**, tick Keel, the Euromod pack and PW-Mk1, and restart the game.
+3. Start the game, open **Mods**, tick Keel and PW-Mk1, and restart the game.
 4. Play one of the PW-Mk1 missions, or place the PW-Mk.I in the mission editor. It is with the American aircraft.
 
 ### From GitHub

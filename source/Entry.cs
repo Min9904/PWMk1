@@ -18,7 +18,7 @@ namespace PWMk1;
 public class Entry : IAnchorChainMod
 {
     public const string Guid = "local.pwmk1";
-    public const string Version = "0.31.2";
+    public const string Version = "0.32.0";
 
     internal const float MaxSpeedKnots = 1728f;                 // 3200 km/h
     internal const float MaxSpeedMs = MaxSpeedKnots * 0.514444f;
@@ -78,6 +78,8 @@ public class Entry : IAnchorChainMod
                 try { harmony.CreateClassProcessor(stdm).Patch(); } catch (Exception e) { Log.LogWarning(stdm.Name + " off: " + e.Message); }
             foreach (var ping in new[] { typeof(PingOnPatch), typeof(PingPlacePatch), typeof(PingPatch) })
                 try { harmony.CreateClassProcessor(ping).Patch(); } catch (Exception e) { Log.LogWarning(ping.Name + " off: " + e.Message); }
+            foreach (var brain in new[] { typeof(BrainCoursePatch), typeof(BrainOnlyPatch), typeof(BrainNeverPatch), typeof(BrainStayPatch) })
+                try { harmony.CreateClassProcessor(brain).Patch(); } catch (Exception e) { Log.LogWarning(brain.Name + " off: " + e.Message); }
             harmony.CreateClassProcessor(typeof(QuietContactPatch)).Patch();
             harmony.CreateClassProcessor(typeof(StrikeTargetPatch)).Patch();
             harmony.CreateClassProcessor(typeof(Storm)).Patch();
@@ -130,6 +132,8 @@ internal static class SpeedClampPatch
             return;
         if (__instance.Velocity > Entry.MaxSpeedMs)
             __instance.Velocity = Entry.MaxSpeedMs;
+        try { Brain.Tick(__instance._aircraft); }
+        catch (Exception e) { Entry.Log?.LogWarning("computer pilot: " + e); }
         try { AegisMission.Tick(__instance._aircraft); }
         catch (Exception e) { Entry.Log?.LogWarning("Aegis mission: " + e.Message); }
         try { EmberTrail.Tick(__instance._aircraft); }
