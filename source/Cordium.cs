@@ -229,8 +229,8 @@ internal sealed class Cordium : MonoBehaviour
         wave.gone++;
         try { if(m) { CordiumBlast.Spawn(at,!hit); RedWorld.Flash(at,hit?1:.6f); } }
         catch(System.Exception e) { Entry.Log?.LogWarning("Cordium blast: "+e.Message); }
-        // what the fire (285 m) covers is gone, the shock sphere does less and less out to its edge (0.28.0)
-        try { if(m) Ruin.Blast(at,hit?285:200,hit?700:500,m._ap,m._launchPlatform,"Calamity blast"); }
+        // a hit destroys everything within 2 nm and does less and less out to 2.4 (0.36.0, was 285 / 700 m); one that is shot down only what its fire covers
+        try { if(m) Ruin.Blast(at,hit?3704:200,hit?4445:500,m._ap,m._launchPlatform,"Calamity blast"); }
         catch(System.Exception e) { Entry.Log?.LogWarning("Calamity damage: "+e.Message); }
         if(!wave.broke && wave.gone>=Mathf.CeilToInt(wave.expected*Most)) wave.Break(m?at:wave.center);
     }

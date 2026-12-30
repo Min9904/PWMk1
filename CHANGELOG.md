@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.36.0 (2026-12-30)
+
+- Every Calamity missile that hits destroys everything within 2 nm (was 285 m)
+
 ## 0.35.0 (2026-12-30)
 
 - EUFB destroys everything within 20 km (was 6 km)
