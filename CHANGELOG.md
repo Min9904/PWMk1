@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.33.1 (2026-12-30)
+
+- Arming and launching it costs the ship or base no ammunition. Before, one launch needed more than most ships hold
+
 ## 0.33.0 (2026-12-30)
 
 - It can be based on, fly from and land on anything with a flight deck: airfields, every carrier and every ship with a helicopter pad, in the campaign too. Without a runway it takes off and lands vertically
