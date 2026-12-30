@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.33.0 (2026-12-30)
+
+- Land based: it flies from airfields, not from aircraft carriers
+- Unlimited fuel
+
 ## 0.32.0 (2026-12-29)
 
 First version for the public.

@@ -18,7 +18,7 @@ namespace PWMk1;
 public class Entry : IAnchorChainMod
 {
     public const string Guid = "local.pwmk1";
-    public const string Version = "0.32.0";
+    public const string Version = "0.33.0";
 
     internal const float MaxSpeedKnots = 1728f;                 // 3200 km/h
     internal const float MaxSpeedMs = MaxSpeedKnots * 0.514444f;
@@ -90,6 +90,7 @@ public class Entry : IAnchorChainMod
             harmony.CreateClassProcessor(typeof(JamMarker)).Patch();
             foreach (var loud in new[] { typeof(ShakePatch), typeof(SteadyEnginePatch), typeof(ReadyCountPatch), typeof(HushPatch), typeof(HushMotorPatch), typeof(HushBlastPatch), typeof(HushEndPatch), typeof(NeedleAimPatch), typeof(NeedleOddsPatch), typeof(SalvoPatch) })
                 try { harmony.CreateClassProcessor(loud).Patch(); } catch (Exception e) { Log.LogWarning(loud.Name + " off: " + e.Message); }
+            try { harmony.CreateClassProcessor(typeof(EndlessFuelPatch)).Patch(); } catch (Exception e) { Log.LogWarning("endless fuel off: " + e.Message); }
             try { harmony.CreateClassProcessor(typeof(GearPatch)).Patch(); } catch (Exception e) { Log.LogWarning("landing gear off: " + e.Message); }
             try { ReloadBar.Launch(); } catch (Exception e) { Log.LogWarning("reload bar not started: " + e.Message); }
             try { SensorViewPoller.Launch(); } catch (Exception e) { Log.LogWarning("Sensor View link not started: " + e.Message); }
