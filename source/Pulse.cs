@@ -88,7 +88,7 @@ internal sealed class Pulse : MonoBehaviour
                 if(shot) shot.End(length/M);
                 if(blast>0)
                 {
-                    RailBlast.Big(origin+direction*length,blast/M);
+                    RailBlast.Big(origin+direction*length,SuperRail.Look);
                     // whole force in the whole radius, and a little beyond it less and less (0.31.1; they only got one shell's worth each)
                     Ruin.Blast(origin+direction*length,blast/M,blast/M*1.2f,ammo,owner,"super railgun");
                 }

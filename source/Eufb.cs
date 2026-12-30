@@ -18,7 +18,7 @@ internal static class Eufb
 {
     internal const string Ammo = "pwmk1_eufb";
     const float M = BossWeapons.M;
-    internal static float KillKm = 6;           // ships, aircraft, land units; every side, except PW-Mk1s
+    internal static float KillKm = 20;          // ships, aircraft, land units; every side, except PW-Mk1s
     internal static float SubKm = 3;            // submarines, down to 100 m
     const float Slope = .62f;                   // level distance per height at which the dive begins: about 58 degrees
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.0 (2026-12-30)
+
+- EUFB destroys everything within 20 km (was 6 km)
+- Super Rail Beam destroys everything within 5 nm of its explosion (was 2 km)
+
 ## 0.34.0 (2026-12-30)
 
 - The sonar finds ships too, not only submarines

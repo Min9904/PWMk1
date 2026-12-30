@@ -18,7 +18,7 @@ namespace PWMk1;
 public class Entry : IAnchorChainMod
 {
     public const string Guid = "local.pwmk1";
-    public const string Version = "0.34.0";
+    public const string Version = "0.35.0";
 
     internal const float MaxSpeedKnots = 1728f;                 // 3200 km/h
     internal const float MaxSpeedMs = MaxSpeedKnots * 0.514444f;

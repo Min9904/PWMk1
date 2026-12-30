@@ -6,11 +6,11 @@ using UnityEngine;
 namespace PWMk1;
 
 /// <summary>The super railgun: one single beam, five times as big as the railgun's (danger zone along it too) and half as fast,
-/// that ends in an explosion of 2 km radius.</summary>
+/// that ends in an explosion that kills within 5 nm.</summary>
 internal static class SuperRail
 {
     internal const string Id = "PWMk1_SUPERRAIL";
-    internal const float Size = 5, Speed = Pulse.Speed / 2, Blast = 2000;       // times, m/s, metres
+    internal const float Size = 5, Speed = Pulse.Speed / 2, Blast = 9260, Look = 2000;       // times, m/s, metres: 5 nm killed (0.35.0), the explosion looks as big as before
 }
 
 // A magazine charge commits six pulses even when the first hit ends the engagement.
