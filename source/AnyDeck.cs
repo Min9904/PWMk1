@@ -100,3 +100,15 @@ internal static class DeckApproachPatch { static void Prefix(FlightDeckTask ____
 
 [HarmonyPatch(typeof(ClearRunway), nameof(ClearRunway.onEnter))]
 internal static class DeckClearPatch { static void Prefix(FlightDeckTask ____flightDeckTask) => AnyDeck.Set(____flightDeckTask); }
+
+/// <summary>Both take-offs of a VTOL ask whether the nozzles still turn and expect an animation for it. The PW-Mk1 has none: it gets one that never plays (0.33.2; without it every physics step failed).</summary>
+[HarmonyPatch(typeof(ObjectBase), nameof(ObjectBase.GetCodeAnimationByName))]
+internal static class NozzlePatch
+{
+    static readonly ObjectCodeAnimation still = new();
+
+    static void Postfix(ObjectBase __instance, string animationKey, ref ObjectCodeAnimation __result)
+    {
+        if (__result == null && animationKey != null && animationKey.StartsWith("Nozzles_", StringComparison.Ordinal) && Entry.IsPw(__instance._obp)) __result = still;
+    }
+}

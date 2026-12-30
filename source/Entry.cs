@@ -18,7 +18,7 @@ namespace PWMk1;
 public class Entry : IAnchorChainMod
 {
     public const string Guid = "local.pwmk1";
-    public const string Version = "0.33.1";
+    public const string Version = "0.33.2";
 
     internal const float MaxSpeedKnots = 1728f;                 // 3200 km/h
     internal const float MaxSpeedMs = MaxSpeedKnots * 0.514444f;
@@ -90,7 +90,7 @@ public class Entry : IAnchorChainMod
             harmony.CreateClassProcessor(typeof(JamMarker)).Patch();
             foreach (var loud in new[] { typeof(ShakePatch), typeof(SteadyEnginePatch), typeof(ReadyCountPatch), typeof(HushPatch), typeof(HushMotorPatch), typeof(HushBlastPatch), typeof(HushEndPatch), typeof(NeedleAimPatch), typeof(NeedleOddsPatch), typeof(SalvoPatch) })
                 try { harmony.CreateClassProcessor(loud).Patch(); } catch (Exception e) { Log.LogWarning(loud.Name + " off: " + e.Message); }
-            foreach (var deck in new[] { typeof(DeckLoadPatch), typeof(DeckSpotPatch), typeof(DeckHoldPatch), typeof(DeckApproachPatch), typeof(DeckClearPatch), typeof(DeckListPatch) })
+            foreach (var deck in new[] { typeof(DeckLoadPatch), typeof(DeckSpotPatch), typeof(DeckHoldPatch), typeof(DeckApproachPatch), typeof(DeckClearPatch), typeof(NozzlePatch), typeof(DeckListPatch) })
                 try { harmony.CreateClassProcessor(deck).Patch(); } catch (Exception e) { Log.LogWarning(deck.Name + " off: " + e.Message); }
             try { harmony.CreateClassProcessor(typeof(EndlessFuelPatch)).Patch(); } catch (Exception e) { Log.LogWarning("endless fuel off: " + e.Message); }
             try { harmony.CreateClassProcessor(typeof(GearPatch)).Patch(); } catch (Exception e) { Log.LogWarning("landing gear off: " + e.Message); }

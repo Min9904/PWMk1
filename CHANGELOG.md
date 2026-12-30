@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.33.2 (2026-12-30)
+
+- Fixed: repeated exceptions when it took off from a helicopter pad or a ramp
+
 ## 0.33.1 (2026-12-30)
 
 - Arming and launching it costs the ship or base no ammunition. Before, one launch needed more than most ships hold
