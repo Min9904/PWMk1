@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.45.0 (2026-12-30)
+
+- New in the weapon list: Teleport. One click puts the PW-Mk.I at its next waypoint. No cooldown, unlimited, never used by the AI
+
+## 0.44.0 (2026-12-30)
+
+- Everything the PW-Mk.I detects is identified at once, type and side, and its crew needs no time to process a contact
+- Railgun Spheres reach 44 nm as well (was 14.7) and take enemies before neutrals
+- Descriptions of all weapons brought up to date
+
 ## 0.43.0 (2026-12-30)
 
 - Rail Beam and Super Rail Beam reach 44 nm (was 14.7)

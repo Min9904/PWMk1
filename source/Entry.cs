@@ -18,7 +18,7 @@ namespace PWMk1;
 public class Entry : IAnchorChainMod
 {
     public const string Guid = "local.pwmk1";
-    public const string Version = "0.43.0";
+    public const string Version = "0.45.0";
 
     internal const float MaxSpeedKnots = 1728f;                 // 3200 km/h
     internal const float MaxSpeedMs = MaxSpeedKnots * 0.514444f;
@@ -92,6 +92,9 @@ public class Entry : IAnchorChainMod
                 try { harmony.CreateClassProcessor(loud).Patch(); } catch (Exception e) { Log.LogWarning(loud.Name + " off: " + e.Message); }
             foreach (var depth in new[] { typeof(DryPatch), typeof(DepthGunPatch), typeof(DepthAimPatch), typeof(DepthTargetPatch), typeof(DepthShellPatch) })
                 try { harmony.CreateClassProcessor(depth).Patch(); } catch (Exception e) { Log.LogWarning(depth.Name + " off: " + e.Message); }
+            foreach (var instant in new[] { typeof(InstantNamePatch), typeof(InstantCrewPatch) })
+                try { harmony.CreateClassProcessor(instant).Patch(); } catch (Exception e) { Log.LogWarning(instant.Name + " off: " + e.Message); }
+            try { harmony.CreateClassProcessor(typeof(JumpButtonPatch)).Patch(); } catch (Exception e) { Log.LogWarning("teleport button off: " + e.Message); }
             foreach (var course in new[] { typeof(NoApproachPatch), typeof(ApproachTaskPatch) })
                 try { harmony.CreateClassProcessor(course).Patch(); } catch (Exception e) { Log.LogWarning(course.Name + " off: " + e.Message); }
             foreach (var radar in new[] { typeof(NeedleSeekPatch), typeof(NeedleHeardPatch), typeof(NeedleSignalPatch) })

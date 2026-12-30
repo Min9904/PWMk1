@@ -104,7 +104,7 @@ internal sealed class BlueCluster : MonoBehaviour
 {
     const float M = BossWeapons.M;
     internal const int Count = 9;
-    internal const float Reach = 27200;             // metres, 14.7 nm: how far off a target may be, and how far a beam goes
+    internal const float Reach = Pulse.Reach;       // metres, 44 nm (0.44.0, was 14.7): how far off a target may be, and how far a beam goes
     const int Aimed = 5;
     const float Charge = 5, Arcs = 2, ArcSize = 8, Near = 550, Far = 850;             // seconds between letting go and firing, seconds of arcs before it, how much bigger than the railgun's; metres from the aircraft
     Aircraft owner;
@@ -168,7 +168,8 @@ internal sealed class BlueCluster : MonoBehaviour
             foreach(var u in Beam.Units())
                 if(Beam.Eligible(u,side) && (u.transform.position-transform.position).magnitude <= Reach*M)
                     targets.Add(u);
-            targets.Sort((a,b)=>(a.transform.position-transform.position).sqrMagnitude.CompareTo((b.transform.position-transform.position).sqrMagnitude));       // nearest first
+            float Cost(ObjectBase u)=>(u.transform.position-transform.position).magnitude+(side.RelationshipTo(u._taskforce)==RelationsState.Hostile?0:1e6f);
+            targets.Sort((a,b)=>Cost(a).CompareTo(Cost(b)));       // enemies first, nearest first
             Entry.Log?.LogInfo($"PW-Mk1 railgun spheres acquired {targets.Count} targets");
             Sfx.Boom("pwmk1/sphere_fire",transform.position,2,3000,14);                     // 0.31.2, clean room: tools/sfx.py
             Sfx.Boom("pwmk1/rail_barrage",transform.position,2,3000,16);                   // 0.31.0
