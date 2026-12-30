@@ -104,7 +104,7 @@ internal sealed class Gear
         ground = mc ? rolling : !ac._isInFlight;
         if (!ground) { lifted = false; return; }
         float wheels = ac.transform.TransformPoint(ac._obp._onGroundPivot).y;
-        bool run = mc && ac._flightDeckState == "PlaneTakeOff";
+        bool run = mc && ac._flightDeckState is "PlaneTakeOff" or "STOLTakeOff";
         if (!run || first) { floor = wheels; lifted = false; }
         else if (!lifted) lifted = wheels - floor > .6f * M;        // a deck in a swell moves less than that in the few seconds of the run
         leaving = fresh = true;

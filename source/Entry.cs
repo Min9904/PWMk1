@@ -90,6 +90,8 @@ public class Entry : IAnchorChainMod
             harmony.CreateClassProcessor(typeof(JamMarker)).Patch();
             foreach (var loud in new[] { typeof(ShakePatch), typeof(SteadyEnginePatch), typeof(ReadyCountPatch), typeof(HushPatch), typeof(HushMotorPatch), typeof(HushBlastPatch), typeof(HushEndPatch), typeof(NeedleAimPatch), typeof(NeedleOddsPatch), typeof(SalvoPatch) })
                 try { harmony.CreateClassProcessor(loud).Patch(); } catch (Exception e) { Log.LogWarning(loud.Name + " off: " + e.Message); }
+            foreach (var deck in new[] { typeof(DeckLoadPatch), typeof(DeckSpotPatch), typeof(DeckHoldPatch), typeof(DeckApproachPatch), typeof(DeckClearPatch), typeof(DeckListPatch) })
+                try { harmony.CreateClassProcessor(deck).Patch(); } catch (Exception e) { Log.LogWarning(deck.Name + " off: " + e.Message); }
             try { harmony.CreateClassProcessor(typeof(EndlessFuelPatch)).Patch(); } catch (Exception e) { Log.LogWarning("endless fuel off: " + e.Message); }
             try { harmony.CreateClassProcessor(typeof(GearPatch)).Patch(); } catch (Exception e) { Log.LogWarning("landing gear off: " + e.Message); }
             try { ReloadBar.Launch(); } catch (Exception e) { Log.LogWarning("reload bar not started: " + e.Message); }
