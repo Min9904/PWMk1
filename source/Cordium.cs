@@ -26,7 +26,7 @@ internal static class CallPatch
 [HarmonyPatch(typeof(Missile),nameof(Missile.CalcEstimatedTargetPosition))]
 internal static class CoursePatch
 {
-    static bool Prefix(Missile __instance) => !Cordium.Guide(__instance);
+    static bool Prefix(Missile __instance) => !Cordium.Guide(__instance) && !Depth.Guide(__instance);
 }
 
 [HarmonyPatch(typeof(Missile),nameof(Missile.Destruction))]
@@ -39,6 +39,7 @@ internal static class BurstPatch
             if(__2==null && !__3 && __0.y>Needles.Surface(__0)+30*BossWeapons.M) return false;      // target lost, in the air: the bomb falls on
             Eufb.Ended(__instance,__0);
         }
+        else if(Depth.Ours(__instance) && __instance._ap._ammunitionFileName!="pwmk1_cordium") Depth.Burst(__0,__instance._ap,__instance._launchPlatform);
         if(__instance._ap?._ammunitionFileName=="pwmk1_cordium") Cordium.Resolve(__instance,__0,
             __2!=null || __3 || (!__instance._externalDestructionNotified && __0.y<=5*BossWeapons.M));
         return true;
@@ -89,7 +90,7 @@ internal sealed class Cordium : MonoBehaviour
 
     internal const float Most=.6f;      // share of the missiles that must be gone before the world changes
 
-    internal static bool CanTarget(ObjectBase unit) => unit is Vessel or LandUnit;
+    internal static bool CanTarget(ObjectBase unit) => unit is Vessel or LandUnit or Submarine;
 
     bool Valid(ObjectBase u) => CanTarget(u) && Beam.Eligible(u,side) &&
         (u.transform.position-center).sqrMagnitude<=Search*Search;
@@ -167,6 +168,7 @@ internal sealed class Cordium : MonoBehaviour
             if(t!=null && !t._incomingWeapons.Contains(m)) t._incomingWeapons.Add(m);
         }
         var p=t!=null?t.transform.position:wave.center;
+        p.y=Mathf.Max(p.y,-3*M);                         // a submerged submarine: to the water above it (Depth)
         double now=GameTime.missionElapsedTime;
         if(now>=f.check)
         {

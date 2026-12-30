@@ -18,8 +18,7 @@ internal static class Eufb
 {
     internal const string Ammo = "pwmk1_eufb";
     const float M = BossWeapons.M;
-    internal static float KillKm = 20;          // ships, aircraft, land units; every side, except PW-Mk1s
-    internal static float SubKm = 3;            // submarines, down to 100 m
+    internal static float KillKm = 20;          // ships, submarines at any depth, aircraft, land units; every side, except PW-Mk1s
     const float Slope = .62f;                   // level distance per height at which the dive begins: about 58 degrees
 
     sealed class Fall { public float Height; public bool Down, Done; }
@@ -146,8 +145,6 @@ internal static class Eufb
             all.AddRange(side._taskforceAircraft);
             all.AddRange(side._taskforceHelicopters);
             all.AddRange(side._taskforceLandUnits);
-            foreach (var sub in side._taskforceSubmarines)
-                if (sub != null && sub.transform.position.y > -100 * M && (sub.transform.position - at).magnitude < SubKm * 1000 * M) all.Add(sub);
             foreach (var u in all)
             {
                 if (u == null || u.IsDestroyed || Entry.IsPw(u._obp) || (u.transform.position - at).magnitude > KillKm * 1000 * M) continue;
@@ -155,6 +152,7 @@ internal static class Eufb
                 catch (Exception e) { Entry.Log?.LogWarning("EUFB on " + u.name + ": " + e.Message); }
             }
         }
+        gone += Depth.Nuke(at, KillKm);
         Entry.Log?.LogInfo($"PW-Mk1 EUFB detonated: {gone} units destroyed within {KillKm} km");
     }
 }

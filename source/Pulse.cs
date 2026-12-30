@@ -48,7 +48,7 @@ internal sealed class Pulse : MonoBehaviour
         p.shot=RailShot.Create(origin,p.direction,size,speed);
     }
 
-    void OnDestroy() { if(shot) shot.End(length/M); }
+    void OnDestroy() { RailOnMap.Gone(this); if(shot) shot.End(length/M); }
 
     void Update()
     {
@@ -76,7 +76,7 @@ internal sealed class Pulse : MonoBehaviour
                 Vector3 delta=u.transform.position-origin;
                 float along=Vector3.Dot(delta,direction);
                 if(along<length || along>next) continue;
-                float r=(u is Vessel ? 35f : 10f)*size*M;
+                float r=(u is Vessel or Submarine ? 35f : 10f)*size*M;
                 if((delta-direction*along).sqrMagnitude>r*r) continue;
                 next=along;
                 contact=true;
@@ -88,15 +88,16 @@ internal sealed class Pulse : MonoBehaviour
                 if(shot) shot.End(length/M);
                 if(blast>0)
                 {
-                    RailBlast.Big(origin+direction*length,SuperRail.Look);
+                    RailBlast.Big(Top(origin+direction*length),SuperRail.Look);
                     // whole force in the whole radius, and a little beyond it less and less (0.31.1; they only got one shell's worth each)
                     Ruin.Blast(origin+direction*length,blast/M,blast/M*1.2f,ammo,owner,"super railgun");
                 }
-                else RailBlast.Spawn(origin+direction*length,size);
-                if(contact) Beam.Explosion(origin+direction*length);
+                else RailBlast.Spawn(Top(origin+direction*length),size);
+                if(contact) Beam.Explosion(Top(origin+direction*length));
                 Entry.Log?.LogInfo($"PW pulse {(contact?"impact":"airburst")} at {now-launched:F2}s, {length/M:F0}m");
             }
         }
+        RailOnMap.Show(this,origin,origin+direction*length,size,owner,ended<0,ended<0?1:1-(float)(now-ended)/RailShot.Hazard);
         foreach(var u in snapshot)
         {
             if(!Valid(u) || struck.Contains(u)) continue;
@@ -112,6 +113,9 @@ internal sealed class Pulse : MonoBehaviour
     // weapons of the own side pass (0.26.0): the corridor, 750 m to each side for the super railgun, destroyed the EUFB and the missiles that had just been let go
     bool Valid(ObjectBase u) => u!=null && u!=owner && !u.IsDestroyed && !u._externalDestructionNotified && !(u is WeaponBase && owner!=null && u._taskforce==owner._taskforce);
 
+    /// <summary>A hit under water shows on the surface.</summary>
+    static Vector3 Top(Vector3 at) { at.y=Mathf.Max(at.y,0); return at; }
+
     static int Disabled(ObjectBase u)
     {
         int count=0;
@@ -122,6 +126,12 @@ internal sealed class Pulse : MonoBehaviour
     void Hit(ObjectBase u)
     {
         if(u is WeaponBase weapon) { if(!Eufb.Is(weapon)) weapon.destroyObject(); return; }
+        if(Depth.Down(u))
+        {
+            Depth.Hull(u,Depth.Share(ammo._ammunitionFileName),origin,ammo,owner);
+            Entry.Log?.LogInfo($"PW beam on submarine {u.name} at {-u.transform.position.y/M:0} m, hull {u.Compartments?._limitIntegrity:0}/{u.Compartments?._maxLimitIntegrity:0}");
+            return;
+        }
         if(u is Vessel || u is Submarine)
         {
             int before=Disabled(u);

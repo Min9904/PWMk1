@@ -6,6 +6,17 @@ using UnityEngine;
 
 namespace PWMk1;
 
+/// <summary>
+/// One order, one shot (0.39.0) for the railguns and the spheres. The game lets a gun keep its order until the target is dead: they fired again by themselves after every reload.
+/// The order ends with the next update, not in the middle of the shot. The nose guns go on until the target is gone.
+/// </summary>
+internal static class OneShot
+{
+    static readonly HashSet<WeaponSystemGun> done=new();
+    internal static void Fired(WeaponSystemGun gun) => done.Add(gun);
+    internal static void Step(WeaponSystemGun gun) { if(done.Remove(gun) && gun._executingEngageTask) gun.EndEngageTask(); }
+}
+
 // Skip the naval spotting wait on this aircraft. Keep magazine, reload and rate limits.
 [HarmonyPatch(typeof(WeaponSystemGun),nameof(WeaponSystemGun.OnUpdate))]
 internal static class ReactionPatch
@@ -14,6 +25,7 @@ internal static class ReactionPatch
     {
         var id=__instance._vwp?._systemName;
         if(id!="PWMk1_ORB" && id!="PWMk1_RAILGUN" && id!="PWMk1_406" && id!=SuperRail.Id) return;
+        OneShot.Step(__instance);
         __instance._engageDelay=0;
         ____canFireSpotShotTime=-1000;
         if(____fireTime==0 && GameTime.missionElapsedTime>0) ____fireTime=-1000;
@@ -129,7 +141,8 @@ internal static class BeamAimPatch
         if(GameTime.IsPaused() || gun._ammoForEngage==null || gun._targetObject==null || gun._isReloading) return false;
         var delta=__0-gun._baseObject.transform.position;
         float metres=delta.magnitude/BossWeapons.M;
-        if(metres>(id=="PWMk1_ORB"?120000f:Pulse.Reach)) return false;
+        // The spheres stay where they are let go and fire five seconds later: with a little less than their reach the target is still in it (0.39.0; it was 120 km, and they found nothing).
+        if(metres>(id=="PWMk1_ORB"?Pulse.Reach-1200:Pulse.Reach)) return false;
         gun._solutionVector=delta.normalized;
         gun._solutionCalculated=true;
         gun._projectileToTargetTime=metres/(id=="PWMk1_RAILGUN"?Pulse.Speed:id==SuperRail.Id?SuperRail.Speed:2000);

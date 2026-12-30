@@ -60,6 +60,7 @@ internal static class Ruin
             }
             catch (Exception e) { Entry.Log?.LogWarning($"{what} on {u.name}: {e.Message}"); }
         }
+        Depth.Blast(at, dead, reach, ammo, by, what);
         if (Destroyed > gone || Damaged > hurt) Entry.Log?.LogInfo($"PW {what}: {Destroyed - gone} units destroyed, {Damaged - hurt} damaged within {reach:0} m");
     }
 

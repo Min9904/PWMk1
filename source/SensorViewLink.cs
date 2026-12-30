@@ -33,6 +33,28 @@ internal sealed class PwSensorViewModule : SensorViewModule
         SvEffects.Draw(cam);
     }
 
+    /// <summary>The railgun's slugs on Sensor View's map (RailOnMap). In the view in the world their own effect is there.</summary>
+    public override void Draw(SensorViewCanvas canvas)
+    {
+        if (RailOnMap.Count == 0 || show != null && !show.Value || !canvas.Camera || canvas.Camera == SensorViewApi.Info.Camera) return;
+        foreach (var s in RailOnMap.Slugs)
+        {
+            if (!s.Shown) continue;
+            Ribbon(canvas, s.From, s.To, RailOnMap.Tint(s, false), s.Size > 1 ? 4 : 2);
+            if (s.Flying) Ribbon(canvas, s.Neck, s.To, RailOnMap.Tint(s, true), s.Size > 1 ? 8 : 4);
+        }
+    }
+
+    static void Ribbon(SensorViewCanvas canvas, Vector3 a, Vector3 b, Color colour, float pixels)
+    {
+        canvas.Line(a, b, colour, colour);
+        Vector3 side = Vector3.Cross(b - a, canvas.Camera.transform.forward).normalized * (pixels * .5f);
+        if (side == Vector3.zero) return;
+        Vector3 sa = side * canvas.PixelSize(a), sb = side * canvas.PixelSize(b);
+        canvas.Triangle(a - sa, a + sa, b + sb, colour);
+        canvas.Triangle(a - sa, b + sb, b - sb, colour);
+    }
+
     public override void OnEvent(SensorViewEvent e)
     {
         if (e.Kind == SensorViewEventKind.MissionEnd) SvEffects.Forget();

@@ -18,7 +18,7 @@ namespace PWMk1;
 public class Entry : IAnchorChainMod
 {
     public const string Guid = "local.pwmk1";
-    public const string Version = "0.36.0";
+    public const string Version = "0.41.0";
 
     internal const float MaxSpeedKnots = 1728f;                 // 3200 km/h
     internal const float MaxSpeedMs = MaxSpeedKnots * 0.514444f;
@@ -90,6 +90,12 @@ public class Entry : IAnchorChainMod
             harmony.CreateClassProcessor(typeof(JamMarker)).Patch();
             foreach (var loud in new[] { typeof(ShakePatch), typeof(SteadyEnginePatch), typeof(ReadyCountPatch), typeof(HushPatch), typeof(HushMotorPatch), typeof(HushBlastPatch), typeof(HushEndPatch), typeof(NeedleAimPatch), typeof(NeedleOddsPatch), typeof(SalvoPatch) })
                 try { harmony.CreateClassProcessor(loud).Patch(); } catch (Exception e) { Log.LogWarning(loud.Name + " off: " + e.Message); }
+            foreach (var depth in new[] { typeof(DryPatch), typeof(DepthGunPatch), typeof(DepthAimPatch), typeof(DepthTargetPatch), typeof(DepthShellPatch) })
+                try { harmony.CreateClassProcessor(depth).Patch(); } catch (Exception e) { Log.LogWarning(depth.Name + " off: " + e.Message); }
+            foreach (var course in new[] { typeof(NoApproachPatch), typeof(ApproachTaskPatch) })
+                try { harmony.CreateClassProcessor(course).Patch(); } catch (Exception e) { Log.LogWarning(course.Name + " off: " + e.Message); }
+            foreach (var radar in new[] { typeof(NeedleSeekPatch), typeof(NeedleHeardPatch), typeof(NeedleSignalPatch) })
+                try { harmony.CreateClassProcessor(radar).Patch(); } catch (Exception e) { Log.LogWarning(radar.Name + " off: " + e.Message); }
             foreach (var deck in new[] { typeof(DeckLoadPatch), typeof(DeckSpotPatch), typeof(DeckHoldPatch), typeof(DeckApproachPatch), typeof(DeckClearPatch), typeof(NozzlePatch), typeof(DeckListPatch) })
                 try { harmony.CreateClassProcessor(deck).Patch(); } catch (Exception e) { Log.LogWarning(deck.Name + " off: " + e.Message); }
             try { harmony.CreateClassProcessor(typeof(EndlessFuelPatch)).Patch(); } catch (Exception e) { Log.LogWarning("endless fuel off: " + e.Message); }
@@ -188,6 +194,7 @@ internal static class AgileTurnPatch
             err = ahead * Mathf.Max(5, new Vector2(err.x, err.z).magnitude) + Vector3.up * err.y;
             bank = 0;
         }
+        err = Climb.Way(__instance, err);
         Vector3 dir = err.normalized;
         if (Mathf.Abs(Vector3.Dot(dir, Vector3.up)) > 0.995f)  // straight up/down: keep heading, avoid a degenerate look rotation
             return true;
@@ -441,24 +448,28 @@ internal static class SwarmSpreadPatch
             Entry.Log?.LogInfo($"PW swarm launched {s.Fired}/{weaponSystem._vwp._salvoFireAmount}, airborne={__instance._isTargetAirborne}, proximity={__instance._proximityFuse}");
     }
 
+    internal const float Vicinity = 10;         // nm round the ordered target
+
+    /// <summary>
+    /// Whom the salvo is dealt out to, one missile each in turn: the ordered target, every enemy round it, nearest first, wherever the nose points (0.41.0), then the others in the
+    /// cone ahead. With up to 82 of them each one gets a missile. Ships, aircraft and submarines come before missiles in the air.
+    /// </summary>
     static void Collect(ObjectBase pw, ObjectBase ordered, float rangeUnity, System.Collections.Generic.List<ObjectBase> into)
     {
-        if (ordered != null && !ordered.IsDestroyed)
-            into.Add(ordered);
-
-        Vector3 fwd = pw.transform.forward;
+        Vector3 fwd = pw.transform.forward, here = pw.transform.position, middle = ordered != null ? ordered.transform.position : here + fwd * 1e6f;
+        float near = Vicinity * 1852 * BossWeapons.M;
+        var found = new System.Collections.Generic.List<(float cost, ObjectBase unit)>();
         foreach (var o in Beam.Units())
         {
-            if (o == null || o == pw || o == ordered || !PwTargets.Live(o))
-                continue;
-            Taskforce otf = o._taskforce;
-            if (otf == null || pw._taskforce.RelationshipTo(otf) != RelationsState.Hostile)
-                continue;
-            Vector3 d = o.transform.position - pw.transform.position;
-            if (d.magnitude > rangeUnity || Vector3.Angle(fwd, d) > ConeHalfAngle)
-                continue;
-            into.Add(o);
+            if (o == null || o == pw || o == ordered || !PwTargets.Hostile(pw, o)) continue;
+            Vector3 d = o.transform.position - here;
+            float aside = (o.transform.position - middle).magnitude;
+            if (d.magnitude > rangeUnity || aside > near && Vector3.Angle(fwd, d) > ConeHalfAngle) continue;
+            found.Add((aside + (aside > near ? 1e5f : 0) + (o is WeaponBase ? 1e6f : 0), o));
         }
+        found.Sort((a, b) => a.cost.CompareTo(b.cost));
+        if (ordered != null && !ordered.IsDestroyed) into.Add(ordered);
+        foreach (var f in found) into.Add(f.unit);
     }
 }
 
@@ -597,9 +608,6 @@ internal static class TsarBombaPatch
             victims.AddRange(tf._taskforceAircraft);
             victims.AddRange(tf._taskforceHelicopters);
             victims.AddRange(tf._taskforceLandUnits);
-            foreach (ObjectBase sub in tf._taskforceSubmarines)
-                if (sub != null && sub.transform.position.y > -300f / 67.200066f)   // subs shallower than 300 m
-                    victims.Add(sub);
             foreach (ObjectBase o in victims)
             {
                 if (o == null || o == ac || o.IsDestroyed) continue;
@@ -607,6 +615,7 @@ internal static class TsarBombaPatch
                 try { Ruin.Kill(o); killed++; } catch { }
             }
         }
+        killed += Depth.Nuke(gz, KillRadiusKm);
         Entry.Log?.LogInfo($"PW-Mk1 tsar bomba: {killed} units destroyed within {KillRadiusKm} km");
     }
 

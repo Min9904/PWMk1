@@ -109,7 +109,7 @@ internal static class NeedleAimPatch
     static void Prefix(Missile __instance)
     {
         if (failed || !NeedleHoming.Is(__instance)) return;
-        try { NeedleHoming.Step(__instance); __instance._CEPdeviationMagnitude = 0; }
+        try { NeedleHoming.Step(__instance); NeedleRadar.Step(__instance); __instance._CEPdeviationMagnitude = 0; }
         catch (System.Exception e) { failed = true; Entry.Log?.LogError("BML-U homing off: " + e); }
     }
 }

@@ -23,13 +23,14 @@ internal static class BarrelPatch
         {
             if (gun._baseObject is not Aircraft ac || !Entry.IsPw(ac._obp)) return true;
             Entry.Log?.LogInfo($"PW-Mk1 fired {id}");
+            if (id != "PWMk1_406") OneShot.Fired(gun);
             var dir = gun._solutionVector.normalized;
             if (dir == Vector3.zero) dir = ac.transform.forward;
             if (id == "PWMk1_ORB")
             {
                 if (!gun._isAutoEngaging)
                 {
-                    BlueCluster.Deploy(ac, __0._ap);
+                    BlueCluster.Deploy(ac, __0._ap, gun._targetObject);
                     for (int i = 1; i < BlueCluster.Count; i++) gun.ConsumeRound(__0._ap._ammunitionFileName);       // all nine go at once; the first is counted by the game
                 }
                 return false;
@@ -113,8 +114,10 @@ internal sealed class BlueCluster : MonoBehaviour
     readonly Glower[] lights = new Glower[Count];
     readonly RailCharge[] arcs = new RailCharge[Count];
     bool charging;
+    ObjectBase ordered;
+    Vector3 toward;                 // from here to the target of the order, its last place once it is gone
 
-    internal static void Deploy(Aircraft ac, AmmunitionParameters ammo)
+    internal static void Deploy(Aircraft ac, AmmunitionParameters ammo, ObjectBase ordered)
     {
         var group = SvEffects.Track(new GameObject("PW railgun spheres").AddComponent<BlueCluster>());
         group.owner = ac;
@@ -124,6 +127,8 @@ internal sealed class BlueCluster : MonoBehaviour
         // They stay where they were let go: the aircraft flies on, the lights hang there, then fire at what is in reach.
         group.transform.position = ac.transform.position - ac.transform.up * (3*M);
         group.place = Anchor.At(group.transform.position);
+        group.ordered = ordered;
+        group.toward = ordered ? ordered.transform.position - group.transform.position : ac.transform.forward * (Pulse.Reach*M);
         group.transform.localScale = Vector3.one*.004f;
         Entry.Log?.LogInfo($"Railgun spheres deployed from {ac.name}");
         var spread = UnityEngine.Random.rotationUniform;
@@ -147,6 +152,7 @@ internal sealed class BlueCluster : MonoBehaviour
         float age=(float)(GameTime.missionElapsedTime-launch);
         if(age<0 || side==null) { Destroy(gameObject); return; }
         if(place.Moved(out var at)) transform.position=at;
+        if(ordered && !ordered.IsDestroyed) toward=ordered.transform.position-transform.position;
         transform.localScale=Vector3.one*Mathf.SmoothStep(.004f,1f,age/1.6f);
         if(!charging && age>=Charge-Arcs)
         {
@@ -167,10 +173,12 @@ internal sealed class BlueCluster : MonoBehaviour
             Sfx.Boom("pwmk1/rail_barrage",transform.position,2,3000,16);                   // 0.31.0
             Shake.At(transform.position,1.5f,2500,1);
             var struck = new HashSet<ObjectBase>();
-            for(int i=0;targets.Count>0 && i<Count*Aimed;i++)
+            // With nothing in reach any more they fire at the place of the ordered target (0.39.0): no beam at all looked broken.
+            for(int i=0;i<Count*Aimed;i++)
             {
                 var start=lights[i%Count].transform.position;
-                Pulse.Launch(owner,start,Pulse.Aim(start,targets[i%targets.Count]),ammo,struck);
+                var way=targets.Count>0 ? Pulse.Aim(start,targets[i%targets.Count]) : transform.position+toward+UnityEngine.Random.insideUnitSphere*(400*M)-start;
+                Pulse.Launch(owner,start,way,ammo,struck);
             }
             foreach(var c in arcs) if(c) c.Shot();
         }

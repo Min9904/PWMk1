@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.41.0 (2026-12-30)
+
+- BML-U: at least one missile for every enemy within 10 nm of the target, wherever the nose points, and each missile stays with its own target. Before, most of them ended up on the biggest ship
+
+## 0.40.0 (2026-12-30)
+
+- Every weapon but the CIWS can be fired at submerged submarines. Beams go through the water, shells and missiles go off on the surface above the submarine and hurt it at any depth
+- EUFB destroys submarines at any depth within its 20 km. Before, a deep one was not harmed
+
+## 0.39.0 (2026-12-30)
+
+- Ordering an EUFB, Calamity, STDM or Railgun Spheres no longer flies or turns the aircraft: they fire in any direction while you keep your course. Only the nose guns and the BML-U still point the nose
+- Fixed: Railgun Spheres were let go at targets far out of their reach (14.7 nm) and fired at nothing. The order now waits until the target is in reach, and if it is gone before they fire, they fire at the place where it was
+- Rail Beam, Super Rail Beam and Railgun Spheres fire once per order. They kept the order and fired again after every reload until the target was dead
+
+## 0.38.0 (2026-12-30)
+
+- Railgun slugs show on the tactical display and on Sensor View's map
+- Climbs and descends steeply, nose up or down as far as 60 degrees, and levels off at the ordered height. Before, it drifted there on the way to its waypoint
+
+## 0.37.0 (2026-12-30)
+
+- BML-U: its radar is on from launch to hit and sees its target past the horizon. Ships can hear it coming that early, too
+
 ## 0.36.0 (2026-12-30)
 
 - Every Calamity missile that hits destroys everything within 2 nm (was 285 m)

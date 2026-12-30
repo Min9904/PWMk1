@@ -37,8 +37,9 @@ internal static class PwTargetPatch
         var id=__0._ammunitionFileName;
         if(id=="pwmk1_cordium" || id==Eufb.Ammo)
         {
-            if(Cordium.CanTarget(__1)) return true;
-            __2=__result=false;
+            if(__1 is not Submarine && Cordium.CanTarget(__1)) return true;
+            __2=false;
+            __result=__1 is Submarine && PwTargets.Live(__1) && Beam.Eligible(__1,__instance._taskforce);
             return false;
         }
         if(!PwTargets.Offensive(id) || !PwTargets.Live(__1)) return true;
@@ -65,6 +66,8 @@ internal static class PwSeekerPatch
         // The STDM sees all round, also the aircraft that fired it: only its target counts, and once that is gone any other hostile.
         if(id==Stdm.Ammo && __0!=____ammoObject.CurrentIntendedTargetObject &&
            (PwTargets.Live(____ammoObject.CurrentIntendedTargetObject) || !PwTargets.Hostile(____ammoObject,__0))) { __result=false; return; }
+        // Each BML-U stays with the target it was dealt while that lives: the strongest echo drew the whole salvo to the biggest ship (0.41.0). Chaff still works.
+        if(id=="pwmk1_swarm" && __0!=____ammoObject.CurrentIntendedTargetObject && PwTargets.Live(__0) && PwTargets.Live(____ammoObject.CurrentIntendedTargetObject)) { __result=false; return; }
         if(__0 is WeaponBase && PwTargets.Live(__0))
             __result=__0._hasControl && __0._sensorData!=null && Beam.Eligible(__0,____ammoObject._taskforce);
     }
