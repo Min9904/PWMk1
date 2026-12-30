@@ -18,7 +18,7 @@ namespace PWMk1;
 public class Entry : IAnchorChainMod
 {
     public const string Guid = "local.pwmk1";
-    public const string Version = "0.33.2";
+    public const string Version = "0.34.0";
 
     internal const float MaxSpeedKnots = 1728f;                 // 3200 km/h
     internal const float MaxSpeedMs = MaxSpeedKnots * 0.514444f;
@@ -76,7 +76,7 @@ public class Entry : IAnchorChainMod
                 try { harmony.CreateClassProcessor(quiet).Patch(); } catch (Exception e) { Log.LogWarning(quiet.Name + " off: " + e.Message); }
             foreach (var stdm in new[] { typeof(StdmChasePatch), typeof(StdmSpeedPatch), typeof(StdmAnglePatch), typeof(StdmOwnPatch), typeof(StdmOddsPatch) })
                 try { harmony.CreateClassProcessor(stdm).Patch(); } catch (Exception e) { Log.LogWarning(stdm.Name + " off: " + e.Message); }
-            foreach (var ping in new[] { typeof(PingOnPatch), typeof(PingPlacePatch), typeof(PingPatch) })
+            foreach (var ping in new[] { typeof(PingOnPatch), typeof(PingPlacePatch), typeof(PingPatch), typeof(ListenPatch) })
                 try { harmony.CreateClassProcessor(ping).Patch(); } catch (Exception e) { Log.LogWarning(ping.Name + " off: " + e.Message); }
             foreach (var brain in new[] { typeof(BrainCoursePatch), typeof(BrainOnlyPatch), typeof(BrainNeverPatch), typeof(BrainStayPatch) })
                 try { harmony.CreateClassProcessor(brain).Patch(); } catch (Exception e) { Log.LogWarning(brain.Name + " off: " + e.Message); }

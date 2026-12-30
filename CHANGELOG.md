@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.34.0 (2026-12-30)
+
+- The sonar finds ships too, not only submarines
+- Passive sonar: hears ships, submarines and torpedoes at any distance, without a ping
+
 ## 0.33.2 (2026-12-30)
 
 - Fixed: repeated exceptions when it took off from a helicopter pad or a ramp
