@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.43.0 (2026-12-30)
+
+- Rail Beam and Super Rail Beam reach 44 nm (was 14.7)
+
+## 0.42.0 (2026-12-30)
+
+- Calamity: at least one missile for every enemy within 10 nm of the target, nearest first (up to 36), neutrals last
+- Its missiles come in from 25 nm away (was 11 nm)
+
 ## 0.41.0 (2026-12-30)
 
 - BML-U: at least one missile for every enemy within 10 nm of the target, wherever the nose points, and each missile stays with its own target. Before, most of them ended up on the biggest ship

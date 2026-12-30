@@ -104,6 +104,7 @@ internal sealed class BlueCluster : MonoBehaviour
 {
     const float M = BossWeapons.M;
     internal const int Count = 9;
+    internal const float Reach = 27200;             // metres, 14.7 nm: how far off a target may be, and how far a beam goes
     const int Aimed = 5;
     const float Charge = 5, Arcs = 2, ArcSize = 8, Near = 550, Far = 850;             // seconds between letting go and firing, seconds of arcs before it, how much bigger than the railgun's; metres from the aircraft
     Aircraft owner;
@@ -128,7 +129,7 @@ internal sealed class BlueCluster : MonoBehaviour
         group.transform.position = ac.transform.position - ac.transform.up * (3*M);
         group.place = Anchor.At(group.transform.position);
         group.ordered = ordered;
-        group.toward = ordered ? ordered.transform.position - group.transform.position : ac.transform.forward * (Pulse.Reach*M);
+        group.toward = ordered ? ordered.transform.position - group.transform.position : ac.transform.forward * (Reach*M);
         group.transform.localScale = Vector3.one*.004f;
         Entry.Log?.LogInfo($"Railgun spheres deployed from {ac.name}");
         var spread = UnityEngine.Random.rotationUniform;
@@ -165,7 +166,7 @@ internal sealed class BlueCluster : MonoBehaviour
         {
             var targets=new List<ObjectBase>();
             foreach(var u in Beam.Units())
-                if(Beam.Eligible(u,side) && (u.transform.position-transform.position).magnitude <= Pulse.Reach*M)
+                if(Beam.Eligible(u,side) && (u.transform.position-transform.position).magnitude <= Reach*M)
                     targets.Add(u);
             targets.Sort((a,b)=>(a.transform.position-transform.position).sqrMagnitude.CompareTo((b.transform.position-transform.position).sqrMagnitude));       // nearest first
             Entry.Log?.LogInfo($"PW-Mk1 railgun spheres acquired {targets.Count} targets");
@@ -178,7 +179,7 @@ internal sealed class BlueCluster : MonoBehaviour
             {
                 var start=lights[i%Count].transform.position;
                 var way=targets.Count>0 ? Pulse.Aim(start,targets[i%targets.Count]) : transform.position+toward+UnityEngine.Random.insideUnitSphere*(400*M)-start;
-                Pulse.Launch(owner,start,way,ammo,struck);
+                Pulse.Launch(owner,start,way,ammo,struck,reach:Reach);
             }
             foreach(var c in arcs) if(c) c.Shot();
         }

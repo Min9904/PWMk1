@@ -10,7 +10,8 @@ internal sealed class Pulse : MonoBehaviour
     internal const float Speed = 2720f;
     const float M = BossWeapons.M;
     float radius = BossWeapons.ShellFuzeM*M, speed = Speed, size = 1, blast;      // blast: radius of the explosion at the end, 0 = only the corridor
-    internal const float Reach = Speed*10;
+    internal const float Reach = Speed*30;          // metres: 81.6 km, 44 nm (0.43.0; was a third). The spheres' beams keep BlueCluster.Reach
+    float reach = Reach;
     Aircraft owner;
     AmmunitionParameters ammo;
     Vector3 origin, direction;
@@ -31,7 +32,7 @@ internal sealed class Pulse : MonoBehaviour
         return (delta+velocity*t).normalized;
     }
 
-    internal static void Launch(Aircraft owner, Vector3 origin, Vector3 direction, AmmunitionParameters ammo, HashSet<ObjectBase> struck=null, float size=1, float speed=Speed, float blast=0)
+    internal static void Launch(Aircraft owner, Vector3 origin, Vector3 direction, AmmunitionParameters ammo, HashSet<ObjectBase> struck=null, float size=1, float speed=Speed, float blast=0, float reach=Reach)
     {
         if(direction.sqrMagnitude<.001f) return;
         var p=new GameObject("PW pulse").AddComponent<Pulse>();
@@ -44,6 +45,7 @@ internal sealed class Pulse : MonoBehaviour
         p.size=size;
         p.blast=blast*M;
         p.speed=speed;
+        p.reach=reach;
         p.radius*=size;
         p.shot=RailShot.Create(origin,p.direction,size,speed);
     }
@@ -68,7 +70,7 @@ internal sealed class Pulse : MonoBehaviour
         }
         if(ended<0)
         {
-            float next=Mathf.Min(Reach*M,(float)(now-launched)*speed*M);
+            float next=Mathf.Min(reach*M,(float)(now-launched)*speed*M);
             bool contact=false;
             foreach(var u in snapshot)
             {
@@ -82,7 +84,7 @@ internal sealed class Pulse : MonoBehaviour
                 contact=true;
             }
             length=next;
-            if(contact || now-launched>=Reach/speed)
+            if(contact || now-launched>=reach/speed)
             {
                 ended=now;
                 if(shot) shot.End(length/M);

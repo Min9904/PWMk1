@@ -142,7 +142,7 @@ internal static class BeamAimPatch
         var delta=__0-gun._baseObject.transform.position;
         float metres=delta.magnitude/BossWeapons.M;
         // The spheres stay where they are let go and fire five seconds later: with a little less than their reach the target is still in it (0.39.0; it was 120 km, and they found nothing).
-        if(metres>(id=="PWMk1_ORB"?Pulse.Reach-1200:Pulse.Reach)) return false;
+        if(metres>(id=="PWMk1_ORB"?BlueCluster.Reach-1200:Pulse.Reach)) return false;
         gun._solutionVector=delta.normalized;
         gun._solutionCalculated=true;
         gun._projectileToTargetTime=metres/(id=="PWMk1_RAILGUN"?Pulse.Speed:id==SuperRail.Id?SuperRail.Speed:2000);

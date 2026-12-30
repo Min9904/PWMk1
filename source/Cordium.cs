@@ -60,7 +60,8 @@ internal sealed class Cordium : MonoBehaviour
 {
     const float M=BossWeapons.M;
     const int Group=3;
-    const float Search=12000*M;
+    const float Search=SwarmSpreadPatch.Vicinity*1852*M;            // 10 nm as for the BML-U (0.42.0, was 12 km)
+    internal const float Start=46000;   // metres from the aim point where they come in (was 20.5 km until 0.41.0): never nearer than 15 nm to a target at the edge of the search
     static readonly Dictionary<Missile,Cordium> active=new();
     static readonly Dictionary<WeaponSystem,Cordium> loading=new();
     sealed class Flight
@@ -97,9 +98,13 @@ internal sealed class Cordium : MonoBehaviour
 
     void Collect(ObjectBase first)
     {
+        // Dealt out as the BML-U (0.42.0): the ordered target, then every enemy round it, nearest first, one missile each in turn; neutrals after all enemies.
         targets.Clear();
-        if(Valid(first)) targets.Add(first);
+        var middle=center;
+        float Cost(ObjectBase u) => (u.transform.position-middle).magnitude+(side.RelationshipTo(u._taskforce)==RelationsState.Hostile?0:1e6f);
         foreach(var u in Beam.Units()) if(u!=first && Valid(u)) targets.Add(u);
+        targets.Sort((a,b)=>Cost(a).CompareTo(Cost(b)));
+        if(Valid(first)) targets.Insert(0,first);
     }
 
     ObjectBase Pick(int i)
@@ -131,7 +136,7 @@ internal sealed class Cordium : MonoBehaviour
         target=wave.Pick(i);
         aim=target!=null?target.transform.position:wave.center;
         var radial=Quaternion.AngleAxis((i/Group%3-1)*90,Vector3.up)*wave.front;
-        var start=wave.center+radial*((20500+rank*2100)*M)+Vector3.Cross(Vector3.up,radial)*(lane*430*M);
+        var start=wave.center+radial*((Start+rank*2100)*M)+Vector3.Cross(Vector3.up,radial)*(lane*430*M);
         start.y=Mathf.Max(start.y,0)+(3300+rank*300+lane*110)*M;
         missile.transform.SetPositionAndRotation(start,Quaternion.LookRotation(aim-start));
         active[missile]=wave;
