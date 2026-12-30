@@ -23,7 +23,7 @@ internal sealed class RailCharge : MonoBehaviour
     Billboard bloom, flash;
     readonly Vector3[] path = new Vector3[Bends];
 
-    internal static RailCharge Attach(Transform carrier, Vector3 offset, float seconds, float size = 1, bool silent = false)
+    internal static RailCharge Attach(Transform carrier, Vector3 offset, float seconds, float size = 1, bool silent = false, int arcs = Arcs)
     {
         var go = SvEffects.Track(new GameObject("PW rail charge"));
         var c = go.AddComponent<RailCharge>();
@@ -34,8 +34,8 @@ internal sealed class RailCharge : MonoBehaviour
         c.born = Fx.Now;
         c.bloom = Billboard.Create(go.transform, Fx.Glow, 210, 210, .02f);
         c.flash = Billboard.Create(go.transform, Fx.Dot, 90, 90, .014f);
-        c.arcs = new LineRenderer[Arcs];
-        for (int i = 0; i < Arcs; i++)
+        c.arcs = new LineRenderer[arcs];
+        for (int i = 0; i < arcs; i++)
         {
             c.arcs[i] = Fx.Line(go.transform, ArcLight, Bends, (1 + .9f * Fx.Hash(i)) * size);
             c.arcs[i].numCornerVertices = 1;
@@ -63,7 +63,7 @@ internal sealed class RailCharge : MonoBehaviour
         if (next == step) return;
         step = next;
         float ball = Radius * (.55f + .5f * Fx.Smooth(0, .3f, age));
-        for (int i = 0; i < Arcs; i++)
+        for (int i = 0; i < arcs.Length; i++)
         {
             int h = next * 101 + i * 17;
             bool on = Fx.Hash(h + 90) < .3f + .65f * power;

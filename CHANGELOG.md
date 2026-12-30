@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.46.0 (2026-12-30)
+
+- went insane
+
 ## 0.45.1 (2026-12-30)
 
 - Fixed: the reload timers on the weapon bar were drawn over each other again and again (since 0.45.0)

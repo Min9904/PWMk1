@@ -15,20 +15,21 @@ internal sealed class Glower : MonoBehaviour
     const float ShellWide = 620, ShellSeen = 2.2f, ShellGone = 4.2f;                      // metres across, seconds: begins to fade, gone
 
     Billboard glow, streak, shell;
-    float phase;
+    float phase, size = 1;
     double fired = -1, placed;
     Anchor anchor;
 
-    internal static Glower Create(Transform parent, Vector3 offset, float phase)
+    internal static Glower Create(Transform parent, Vector3 offset, float phase, float size = 1)
     {
         var go = new GameObject("glower");
         go.transform.SetParent(parent, false);
         go.transform.localPosition = offset;
         var g = go.AddComponent<Glower>();
         g.phase = phase;
-        g.glow = Billboard.Create(go.transform, Light, Wide, Wide, Seen);
-        g.streak = Billboard.Create(go.transform, Fx.Streak, Streak, StreakHigh, Seen * StreakHigh / Wide);
-        g.shell = Billboard.Create(go.transform, Shell, ShellWide, ShellWide);
+        g.size = size;
+        g.glow = Billboard.Create(go.transform, Light, Wide * size, Wide * size, Seen);
+        g.streak = Billboard.Create(go.transform, Fx.Streak, Streak * size, StreakHigh * size, Seen * StreakHigh / Wide);
+        g.shell = Billboard.Create(go.transform, Shell, ShellWide * size, ShellWide * size);
         g.placed = Fx.Now;
         return g;
     }
@@ -59,7 +60,7 @@ internal sealed class Glower : MonoBehaviour
         if (anchor.Moved(out var place)) transform.position = place;
         shell.Tint(Color.clear);
         float left = 1 - age / Gone, flare = 1 + .8f * Mathf.Exp(-age * 7);
-        glow.Size = Vector2.one * (Wide * flare);
+        glow.Size = Vector2.one * (Wide * size * flare);
         glow.Tint(Fx.Lit(1, .8f + .2f * left, .75f + .5f * left, left * left));
         streak.Tint(Fx.Lit(.9f, .75f, 1, left * left));
     }

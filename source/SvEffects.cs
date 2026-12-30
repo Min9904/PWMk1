@@ -79,7 +79,7 @@ internal static class SvEffects
         if (!r.enabled || r.name == SkyName) return false;
         if ((cam.cullingMask & (1 << r.gameObject.layer)) != 0) return false;   // the camera draws it itself (hybrid view)
         Material src = r.sharedMaterial;
-        if (!src) return false;
+        if (!src || broken.Contains(r.GetInstanceID())) return false;
         Mesh mesh;
         Matrix4x4 at = Matrix4x4.identity;
         switch (r)
@@ -111,9 +111,26 @@ internal static class SvEffects
                 return false;
         }
         if (!mesh || mesh.vertexCount == 0) return false;
+        if (mesh == baked && Impossible(mesh.bounds, r)) return false;
         Material mat = r is ParticleSystemRenderer && !IsSprite(src) ? src : Plain(src);
         if (!mat || !mat.SetPass(0)) return false;
         Graphics.DrawMeshNow(mesh, at);
+        return true;
+    }
+
+    static readonly HashSet<int> broken = new();
+    /// <summary>
+    /// Unity now and then hands out a baked shape with points at 1e31 and more: with Sensor View on after an EUFB it was the same every frame, 379 errors in a minute (12-30), and the game
+    /// showed them on its next loading screen. Such a renderer is left out from then on; the log says which one it was.
+    /// </summary>
+    static bool Impossible(Bounds b, Renderer r)
+    {
+        float far = b.center.magnitude + b.extents.magnitude;
+        if (far < 1e9f) return false;                                       // "not a number" is never smaller, so it does not get out here
+        broken.Add(r.GetInstanceID());
+        string name = r.name;
+        for (var t = r.transform.parent; t; t = t.parent) name = t.name + "/" + name;
+        Entry.Log?.LogWarning($"Sensor View: broken shape left out: {r.GetType().Name} {name}, {(r is ParticleSystemRenderer p ? p.renderMode + ", " + p.GetComponent<ParticleSystem>().particleCount + " particles" : "")} {b}");
         return true;
     }
 

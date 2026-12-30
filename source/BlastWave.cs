@@ -31,7 +31,7 @@ internal sealed class BlastWave : MonoBehaviour
     Sheet front, torn;
     Light lamp;
 
-    internal static void Spawn(Vector3 at)
+    internal static GameObject Spawn(Vector3 at, bool loud = true)
     {
         var go = SvEffects.Track(new GameObject("PW EUFB shock wave"));
         go.transform.position = at;
@@ -55,8 +55,9 @@ internal sealed class BlastWave : MonoBehaviour
         c.lamp.range = 45000 * M;
         c.LateUpdate();
         // the bang itself comes with the flash (0.29.0): a camera beside a fast jet never met the front, and heard nothing of the bomb
-        Sfx.Boom("pwmk1/eufb_blast", at, 3, 40000, 0);
-        Shake.At(at, 6, 40000, 9);
+        if (loud) Sfx.Boom("pwmk1/eufb_blast", at, 3, 40000, 0);
+        if (loud) Shake.At(at, 6, 40000, 9);
+        return go;
     }
 
     /// <summary>How far the front is, in metres: it starts fast and slows down to a little over the speed of sound.</summary>

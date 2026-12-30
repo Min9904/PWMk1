@@ -6,7 +6,7 @@ namespace PWMk1;
 internal static class PwTargets
 {
     internal static bool Offensive(string id) => id is "pwmk1_aim-9x" or "pwmk1_swarm"
-        or "pwmk1_cal_406mm" or "pwmk1_cal_20mm_ciws" or "pwmk1_railgun" or "pwmk1_superrail" or "pwmk1_orb";
+        or "pwmk1_cal_406mm" or "pwmk1_cal_20mm_ciws" or "pwmk1_railgun" or "pwmk1_superrail" or "pwmk1_orb" or Spheres.BlameAmmo;
 
     internal static bool Live(ObjectBase u)
     {

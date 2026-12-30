@@ -64,10 +64,10 @@ internal static class Eufb
     /// Fireball and mushroom cloud: the Euromod effect that the PW-Mk1's own end uses too. A copy of our own for every bomb, because the
     /// game's pool plays it only once at a time (a second bomb within five minutes had none).
     /// </summary>
-    static void Cloud(Vector3 at)
+    static GameObject Cloud(Vector3 at)
     {
         var model = Singleton<ResourceLoader>.Instance.getGameObjectResource(Euromod);
-        if (!model) { Entry.Log?.LogWarning("EUFB: Euromod's nuclear effect is missing"); return; }
+        if (!model) { Entry.Log?.LogWarning("EUFB: Euromod's nuclear effect is missing"); return null; }
         var go = UnityEngine.Object.Instantiate(model);
         go.name = "PW EUFB cloud";
         go.transform.SetParent(null);
@@ -87,7 +87,7 @@ internal static class Eufb
         stand.Born = Fx.Now;
         stand.Until = Fx.Now + 200;
         stand.Grow();
-        SvEffects.Track(go);
+        return SvEffects.Track(go);
     }
 
     internal static float Behind = .6f;         // the fireball and its cloud reach this share of the way to the shock front at most
@@ -130,12 +130,12 @@ internal static class Eufb
         }
     }
 
-    internal static void Detonate(Vector3 at, ObjectBase by)
+    /// <summary>monarch: a slug of Blame Monarch, the same without the red sky and the jammed radars after it, and in the air if it hit there.</summary>
+    internal static void Detonate(Vector3 at, ObjectBase by, bool monarch = false, bool air = false)
     {
-        at.y = Needles.Surface(at);
-        Cloud(at);
-        BlastWave.Spawn(at);
-        RedWorld.Begin(at, false, true);
+        if (!air) at.y = Needles.Surface(at);
+        if (monarch) { Brief.On(Cloud(at)); Brief.On(BlastWave.Spawn(at, Spheres.Bang())); }
+        else { Cloud(at); BlastWave.Spawn(at); RedWorld.Begin(at, false, true); }
         int gone = 0;
         foreach (var side in new[] { Globals._playerTaskforce, Globals._enemyTaskforce, Globals._neutralTaskforce })
         {
@@ -153,7 +153,7 @@ internal static class Eufb
             }
         }
         gone += Depth.Nuke(at, KillKm);
-        Entry.Log?.LogInfo($"PW-Mk1 EUFB detonated: {gone} units destroyed within {KillKm} km");
+        Entry.Log?.LogInfo($"{(monarch ? "PW Blame Monarch" : "PW-Mk1 EUFB")} detonated: {gone} units destroyed within {KillKm} km");
     }
 }
 

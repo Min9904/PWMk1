@@ -29,7 +29,7 @@ internal static class Brain
         ["PWMk1_ORB"] = new("pwmk1_orb", 1),
         ["PWMk1_406"] = new("pwmk1_cal_406mm", 20, 5),
     };
-    internal static bool Never(string ammo) => ammo is "pwmk1_cordium" or "pwmk1_superrail" || ammo == Eufb.Ammo;
+    internal static bool Never(string ammo) => ammo is "pwmk1_cordium" or "pwmk1_superrail" or Spheres.BlameAmmo || ammo == Eufb.Ammo;
 
     sealed class Mind { internal double Next, Swarm = double.MinValue; internal ObjectBase Target; internal bool Out; }     // Out: flying away from a ship after a pass; Swarm: when most of the last BML-Us were still flying
     static readonly ConditionalWeakTable<Aircraft, Mind> minds = new();

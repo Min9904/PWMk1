@@ -42,7 +42,7 @@ internal sealed class RailShot : MonoBehaviour
 
     static AnimationCurve Curve() => new AnimationCurve(new Keyframe(0, 1), new Keyframe(.3f, 1), new Keyframe(.6f, 1), new Keyframe(1, 1));
 
-    internal static RailShot Create(Vector3 origin, Vector3 direction, float size = 1, float speed = Pulse.Speed)
+    internal static RailShot Create(Vector3 origin, Vector3 direction, float size = 1, float speed = Pulse.Speed, float reach = Pulse.Reach)
     {
         var go = SvEffects.Track(new GameObject("PW rail shot"));
         go.transform.position = origin;
@@ -50,7 +50,7 @@ internal sealed class RailShot : MonoBehaviour
         s.anchor = Anchor.At(origin);
         s.size = size;
         s.speed = speed / size;
-        s.length = Pulse.Reach / size;
+        s.length = reach / size;
         go.transform.localScale = Vector3.one * size;
         s.direction = direction.normalized;
         s.side = Vector3.Cross(s.direction, Mathf.Abs(s.direction.y) > .9f ? Vector3.right : Vector3.up).normalized;
@@ -211,6 +211,9 @@ internal sealed class RailShot : MonoBehaviour
         }
     }
 
+    /// <summary>A very fast slug has its lightning on a much longer piece at a time: fewer kinks there (1 for everything up to 44 nm).</summary>
+    int Coarse => Mathf.Clamp(Mathf.RoundToInt(speed / 2000), 1, 8);
+
     static int KnotBefore(float metres)
     {
         int i = System.Array.BinarySearch(Knots, metres);
@@ -230,7 +233,7 @@ internal sealed class RailShot : MonoBehaviour
         lightning.Shown = head - length < StrandAge * speed;
         if (!lightning.Shown) return;
         float drawn = Mathf.Min(head, length), tail = Mathf.Max(0, head - StrandAge * speed);
-        int first = KnotBefore(tail), last = KnotBefore(drawn), skip = alive > 10 ? near > 7000 ? 4 : 2 : 1, lines = alive > 10 ? 2 : 3, end = Knots.Length;
+        int first = KnotBefore(tail), last = KnotBefore(drawn), skip = (alive > 10 ? near > 7000 ? 4 : 2 : 1) * Coarse, lines = alive > 10 ? 2 : 3, end = Knots.Length;
         Vector3 eye = view / M;
         Sheet.Begin();
         for (int k = 0; k < lines; k++)
@@ -324,7 +327,7 @@ internal sealed class RailShot : MonoBehaviour
         if (near < 24000)
         {
             float lod = alive > 10 ? .35f : 1;
-            int step = alive > 10 ? 10 : 4;
+            int step = (alive > 10 ? 10 : 4) * Coarse;
             for (int j = KnotBefore(Mathf.Min(head, length)) / step * step; j >= 0; j -= step)
             {
                 float at = Knots[j], age = (head - at) / speed;
@@ -333,7 +336,7 @@ internal sealed class RailShot : MonoBehaviour
                 float life = .9f + 1.5f * Fx.Hash(h);
                 if (age < life && Fx.Hash(h + 1) < .6f) Hook(h, j, at, age, life, view);
             }
-            for (int j = Mathf.FloorToInt(head / EmberEvery); j >= 0; j--)
+            for (int j = Mathf.FloorToInt(head / EmberEvery); j >= 0; j -= Coarse)
             {
                 float at = j * EmberEvery, age = (head - at) / speed;
                 if (age > oldest) break;

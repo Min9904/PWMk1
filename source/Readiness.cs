@@ -24,7 +24,7 @@ internal static class ReactionPatch
     static void Prefix(WeaponSystemGun __instance, ref double ____canFireSpotShotTime, ref double ____fireTime)
     {
         var id=__instance._vwp?._systemName;
-        if(id!="PWMk1_ORB" && id!="PWMk1_RAILGUN" && id!="PWMk1_406" && id!=SuperRail.Id) return;
+        if(id!="PWMk1_ORB" && id!=Spheres.BlameId && id!="PWMk1_RAILGUN" && id!="PWMk1_406" && id!=SuperRail.Id) return;
         OneShot.Step(__instance);
         __instance._engageDelay=0;
         ____canFireSpotShotTime=-1000;
@@ -101,14 +101,14 @@ internal static class ReloadSoon
         if(!all.TryGetValue(ac,out var list)) {
             list=new();
             foreach(var s in ac._obp._systems)
-                if(s is WeaponSystem w && w._vwp?._systemName is "PWMk1_RAILGUN" or "PWMk1_ORB" or SuperRail.Id or "PWMk1_AAM" or "PWMk1_VLS" or "PWMk1_406") list.Add((WeaponSystem)s);
+                if(s is WeaponSystem w && w._vwp?._systemName is "PWMk1_RAILGUN" or "PWMk1_ORB" or Spheres.BlameId or SuperRail.Id or "PWMk1_AAM" or "PWMk1_VLS" or "PWMk1_406") list.Add((WeaponSystem)s);
             all.Add(ac,list);
         }
         foreach(var w in list) {
             var mag=w._vwp._associatedMagazine;
             if(w.Inoperable.Value || w._isOffline || mag==null) continue;
             // What a reload is to load must be in the magazine from its first moment: with an empty one the game ends it at once, with nothing loaded.
-            if(w is WeaponSystemLauncher || mag.IsEmpty()) Refill.Add(mag,w is WeaponSystemLauncher || w._vwp._systemName is "PWMk1_ORB" or "PWMk1_406"?int.MaxValue:1);
+            if(w is WeaponSystemLauncher || mag.IsEmpty()) Refill.Add(mag,w is WeaponSystemLauncher || w._vwp._systemName is "PWMk1_ORB" or Spheres.BlameId or "PWMk1_406"?int.MaxValue:1);
             if(w._isReloading || mag.IsEmpty() || w._vwp._systemName=="PWMk1_VLS") continue;      // the BML-U launcher reloads by itself; it is here so that loaded + magazine is always 82
             if(w is WeaponSystemGun gun) { if(gun._sharedLoadedAmmoCount<1) gun.StartReload(); }
             else if(!w._executingEngageTask && !w._isAutoEngaging && w.getOnWeaponAmmunition() is { } ammo) topUp?.Invoke(w,new object[]{ammo});
@@ -136,13 +136,14 @@ internal static class BeamAimPatch
     {
         var gun=__instance;
         var id=gun._vwp?._systemName;
-        if(id!="PWMk1_RAILGUN" && id!="PWMk1_ORB" && id!=SuperRail.Id) return true;
+        var spheres=Spheres.Of(id);
+        if(id!="PWMk1_RAILGUN" && spheres==null && id!=SuperRail.Id) return true;
         __result=false;
         if(GameTime.IsPaused() || gun._ammoForEngage==null || gun._targetObject==null || gun._isReloading) return false;
         var delta=__0-gun._baseObject.transform.position;
         float metres=delta.magnitude/BossWeapons.M;
         // The spheres stay where they are let go and fire five seconds later: with a little less than their reach the target is still in it (0.39.0; it was 120 km, and they found nothing).
-        if(metres>(id=="PWMk1_ORB"?BlueCluster.Reach-1200:Pulse.Reach)) return false;
+        if(metres>(spheres?.Range??Pulse.Reach)) return false;
         gun._solutionVector=delta.normalized;
         gun._solutionCalculated=true;
         gun._projectileToTargetTime=metres/(id=="PWMk1_RAILGUN"?Pulse.Speed:id==SuperRail.Id?SuperRail.Speed:2000);

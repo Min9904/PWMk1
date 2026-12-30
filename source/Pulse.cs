@@ -17,23 +17,24 @@ internal sealed class Pulse : MonoBehaviour
     Vector3 origin, direction;
     double launched, ended = -1;
     float length, safe;             // safe: so far the line is known to be over the ground (Ground)
+    bool everyone;                  // aimed at its own side too
     bool dive, asked;               // it goes on under water: something of the enemy is down there in its path
     HashSet<ObjectBase> struck;
     RailShot shot;                  // the look; outlives this object while its smoke line fades
     static List<ObjectBase> snapshot;
     static int frame = -1;
 
-    internal static Vector3 Aim(Vector3 from, ObjectBase target, float speed=Speed)
+    internal static Vector3 Aim(Vector3 from, ObjectBase target, float speed=Speed, float reach=Reach)
     {
         Vector3 delta=target.transform.position-from;
         Vector3 velocity=target.UnityVelocityVector;
         float t=0;
         for(int i=0;i<6;i++)
-            t=Mathf.Min(Reach/speed,(delta+velocity*t).magnitude/(speed*M));
+            t=Mathf.Min(reach/speed,(delta+velocity*t).magnitude/(speed*M));
         return (delta+velocity*t).normalized;
     }
 
-    internal static void Launch(Aircraft owner, Vector3 origin, Vector3 direction, AmmunitionParameters ammo, HashSet<ObjectBase> struck=null, float size=1, float speed=Speed, float blast=0, float reach=Reach)
+    internal static void Launch(Aircraft owner, Vector3 origin, Vector3 direction, AmmunitionParameters ammo, HashSet<ObjectBase> struck=null, float size=1, float speed=Speed, float blast=0, float reach=Reach, bool everyone=false)
     {
         if(direction.sqrMagnitude<.001f) return;
         var p=new GameObject("PW pulse").AddComponent<Pulse>();
@@ -47,8 +48,10 @@ internal sealed class Pulse : MonoBehaviour
         p.blast=blast*M;
         p.speed=speed;
         p.reach=reach;
+        p.everyone=everyone;
         p.radius*=size;
-        p.shot=RailShot.Create(origin,p.direction,size,speed);
+        p.shot=RailShot.Create(origin,p.direction,size,speed,reach);
+        if(everyone) { Brief.On(p.gameObject,Brief.Arrive); Brief.On(p.shot.gameObject,Brief.Arrive); }
     }
 
     void OnDestroy() { RailOnMap.Gone(this); if(shot) shot.End(length/M); }
@@ -103,8 +106,13 @@ internal sealed class Pulse : MonoBehaviour
                     // whole force in the whole radius, and a little beyond it less and less (0.31.1; they only got one shell's worth each)
                     Ruin.Blast(origin+direction*length,blast/M,blast/M*1.2f,ammo,owner,"super railgun");
                 }
-                else RailBlast.Spawn(Top(origin+direction*length),size);
-                if(contact || ground) Beam.Explosion(Top(origin+direction*length));
+                else
+                {
+                    var end=Top(origin+direction*length);
+                    RailBlast.Spawn(end,size);
+                    if(contact||ground) { if(everyone) Spheres.Nuke(end,owner); else Beam.Explosion(end); }
+                }
+                if(blast>0 && (contact||ground)) Beam.Explosion(Top(origin+direction*length));
                 Entry.Log?.LogInfo($"PW pulse {(ground?dive?"sea floor":"ground or water":contact?"impact":"airburst")} at {now-launched:F2}s, {length/M:F0}m");
             }
         }
@@ -129,7 +137,7 @@ internal sealed class Pulse : MonoBehaviour
     {
         foreach(var u in snapshot)
         {
-            if(!Valid(u) || u.transform.position.y>-3*M || owner!=null && u._taskforce==owner._taskforce) continue;
+            if(!Valid(u) || u.transform.position.y>-3*M || !everyone && owner!=null && u._taskforce==owner._taskforce) continue;
             var delta=u.transform.position-origin;
             float along=Vector3.Dot(delta,direction);
             if(along>from-radius && (delta-direction*along).sqrMagnitude<radius*radius) return true;
@@ -165,7 +173,7 @@ internal sealed class Pulse : MonoBehaviour
             if(ended<0 || Vector3.Distance(origin+direction*length,at)>Mathf.Max(radius,blast)) { RailBlast.Spawn(at,.7f*size); Beam.Explosion(at); }
             return;
         }
-        if(u is LandUnit land) { Ruin.Land(land,origin+direction*length,0,0,blast>0?1:.4f); return; }      // notifyOfHit does nothing to these; an air base takes three beams
+        if(u is LandUnit land) { Ruin.Land(land,origin+direction*length,0,0,size>2?1:.4f); return; }      // notifyOfHit does nothing to these; an air base takes three beams
         u.notifyOfHit(default(RaycastHit), AmmunitionParameters.Penetration.Always, AmmunitionParameters.ImpactSize.Large, false, 0f);
     }
 }

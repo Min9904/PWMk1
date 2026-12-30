@@ -171,10 +171,10 @@ internal sealed class ReloadBar : MonoBehaviour
         bool ours = false;
         foreach (var s in entry.WeaponSystems)
         {
-            if (s is not WeaponSystem w || w._vwp?._systemName is not ("PWMk1_AAM" or "PWMk1_VLS" or "PWMk1_RAILGUN" or "PWMk1_ORB" or "PWMk1_406" or SuperRail.Id)) continue;
+            if (s is not WeaponSystem w || w._vwp?._systemName is not ("PWMk1_AAM" or "PWMk1_VLS" or "PWMk1_RAILGUN" or "PWMk1_ORB" or Spheres.BlameId or "PWMk1_406" or SuperRail.Id)) continue;
             ours = true;
             if (w is WeaponSystemLauncher l) sum += l.getNumberOfAmmunitionInAllContainers();
-            else if (w is WeaponSystemGun g && !g._isReloading) sum += g._sharedLoadedAmmoCount * (w._vwp._systemName == "PWMk1_ORB" ? BlueCluster.Count : 1);
+            else if (w is WeaponSystemGun g && !g._isReloading) sum += g._sharedLoadedAmmoCount * (Spheres.Of(w._vwp._systemName)?.Count ?? 1);
         }
         return ours ? sum : -1;
     }

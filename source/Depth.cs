@@ -96,7 +96,7 @@ internal static class DryPatch { static void Postfix(Submarine __instance, ref b
 [HarmonyPatch(typeof(WeaponSystemGun), nameof(WeaponSystemGun.OnUpdate))]
 internal static class DepthGunPatch
 {
-    static void Prefix(WeaponSystemGun __instance) { if (__instance._vwp?._systemName is "PWMk1_406" or "PWMk1_RAILGUN" or "PWMk1_ORB" or SuperRail.Id) Depth.Work(__instance._targetObject); }
+    static void Prefix(WeaponSystemGun __instance) { if (__instance._vwp?._systemName is "PWMk1_406" or "PWMk1_RAILGUN" or "PWMk1_ORB" or Spheres.BlameId or SuperRail.Id) Depth.Work(__instance._targetObject); }
     static void Finalizer() => Depth.Work(null);
 }
 

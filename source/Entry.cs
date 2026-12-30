@@ -18,7 +18,7 @@ namespace PWMk1;
 public class Entry : IAnchorChainMod
 {
     public const string Guid = "local.pwmk1";
-    public const string Version = "0.45.1";
+    public const string Version = "0.46.0";
 
     internal const float MaxSpeedKnots = 1728f;                 // 3200 km/h
     internal const float MaxSpeedMs = MaxSpeedKnots * 0.514444f;
@@ -896,7 +896,7 @@ internal static class ManualOrbPatch
 {
     static bool Prefix(WeaponSystemGun __instance)
     {
-        if (__instance._vwp?._systemName != "PWMk1_ORB" || !__instance._isAutoEngaging)
+        if (Spheres.Of(__instance._vwp?._systemName) == null || !__instance._isAutoEngaging)
             return true;
         __instance.EndEngageTask();
         return false;

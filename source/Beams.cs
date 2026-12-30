@@ -18,7 +18,8 @@ internal static class BarrelPatch
         __state = false;
         var gun = ____vwsg;
         string id = gun?._vwp?._systemName;
-        if (id != "PWMk1_ORB" && id != "PWMk1_RAILGUN" && id != "PWMk1_406" && id != SuperRail.Id) return true;
+        var spheres = Spheres.Of(id);
+        if (spheres == null && id != "PWMk1_RAILGUN" && id != "PWMk1_406" && id != SuperRail.Id) return true;
         try
         {
             if (gun._baseObject is not Aircraft ac || !Entry.IsPw(ac._obp)) return true;
@@ -26,12 +27,12 @@ internal static class BarrelPatch
             if (id != "PWMk1_406") OneShot.Fired(gun);
             var dir = gun._solutionVector.normalized;
             if (dir == Vector3.zero) dir = ac.transform.forward;
-            if (id == "PWMk1_ORB")
+            if (spheres != null)
             {
                 if (!gun._isAutoEngaging)
                 {
-                    BlueCluster.Deploy(ac, __0._ap, gun._targetObject);
-                    for (int i = 1; i < BlueCluster.Count; i++) gun.ConsumeRound(__0._ap._ammunitionFileName);       // all nine go at once; the first is counted by the game
+                    BlueCluster.Deploy(ac, __0._ap, gun._targetObject, spheres);
+                    for (int i = 1; i < spheres.Count; i++) gun.ConsumeRound(__0._ap._ammunitionFileName);       // all go at once; the first is counted by the game
                 }
                 return false;
             }
@@ -103,24 +104,28 @@ internal static class Beam
 internal sealed class BlueCluster : MonoBehaviour
 {
     const float M = BossWeapons.M;
-    internal const int Count = 9;
     internal const float Reach = Pulse.Reach;       // metres, 44 nm (0.44.0, was 14.7): how far off a target may be, and how far a beam goes
     const int Aimed = 5;
-    const float Charge = 5, Arcs = 2, ArcSize = 8, Near = 550, Far = 850;             // seconds between letting go and firing, seconds of arcs before it, how much bigger than the railgun's; metres from the aircraft
+    const float Charge = 5, Arcs = 2, ArcSize = 8;             // seconds between letting go and firing, seconds of arcs before it, how much bigger than the railgun's
+    Spheres kind;
+    int Count => kind.Count;
     Aircraft owner;
     Taskforce side;
     double launch;
     AmmunitionParameters ammo;
     Anchor place;
-    readonly Glower[] lights = new Glower[Count];
-    readonly RailCharge[] arcs = new RailCharge[Count];
+    Glower[] lights;
+    RailCharge[] arcs;
     bool charging;
     ObjectBase ordered;
     Vector3 toward;                 // from here to the target of the order, its last place once it is gone
 
-    internal static void Deploy(Aircraft ac, AmmunitionParameters ammo, ObjectBase ordered)
+    internal static void Deploy(Aircraft ac, AmmunitionParameters ammo, ObjectBase ordered, Spheres kind)
     {
         var group = SvEffects.Track(new GameObject("PW railgun spheres").AddComponent<BlueCluster>());
+        group.kind = kind;
+        group.lights = new Glower[kind.Count];
+        group.arcs = new RailCharge[kind.Count];
         group.owner = ac;
         group.side = ac._taskforce;
         group.launch = GameTime.missionElapsedTime;
@@ -131,15 +136,18 @@ internal sealed class BlueCluster : MonoBehaviour
         group.ordered = ordered;
         group.toward = ordered ? ordered.transform.position - group.transform.position : ac.transform.forward * (Reach*M);
         group.transform.localScale = Vector3.one*.004f;
-        Entry.Log?.LogInfo($"Railgun spheres deployed from {ac.name}");
+        Entry.Log?.LogInfo($"Railgun spheres deployed from {ac.name}: {kind.Count}, size {kind.Size}");
         var spread = UnityEngine.Random.rotationUniform;
-        for(int i=0;i<Count;i++)
+        for(int i=0;i<kind.Count;i++)
         {
-            var offset = Way(i,Count,spread)*(UnityEngine.Random.Range(Near,Far)*M);       // all round the aircraft, above and below too
-            offset.y = Mathf.Max(offset.y, Needles.Surface(group.transform.position+offset)+60*M-group.transform.position.y);
-            group.lights[i] = Glower.Create(group.transform, offset, i*2);
+            var offset = Way(i,kind.Count,spread)*(UnityEngine.Random.Range(kind.Near,kind.Far)*M);       // all round the aircraft, above and below too
+            offset.y = Mathf.Max(offset.y, Needles.Surface(group.transform.position+offset)+60*kind.Size*M-group.transform.position.y);
+            group.lights[i] = Glower.Create(group.transform, offset, i*2, kind.Size);
         }
     }
+
+    /// <summary>Blame Monarch spares nobody but the aircraft that fires it. Weapons of its own side are no targets: the slugs pass through them.</summary>
+    bool Anyone(ObjectBase u) => u && u!=owner && !u.IsDestroyed && !u._externalDestructionNotified && u._taskforce!=null && !(u is WeaponBase && u._taskforce==side);
 
     /// <summary>Directions over the whole sphere: evenly spread (golden spiral), each a little off its place and all turned at random.</summary>
     static Vector3 Way(int i,int of,Quaternion turn)
@@ -158,7 +166,7 @@ internal sealed class BlueCluster : MonoBehaviour
         if(!charging && age>=Charge-Arcs)
         {
             charging=true;
-            for(int i=0;i<Count;i++) arcs[i]=RailCharge.Attach(lights[i].transform,Vector3.zero,Charge-age,ArcSize,true);
+            for(int i=0;i<Count;i++) arcs[i]=RailCharge.Attach(lights[i].transform,Vector3.zero,Charge-age,ArcSize*kind.Size,true,kind.Arcs);
         }
         if(age<Charge) return;
         enabled=false;
@@ -166,24 +174,28 @@ internal sealed class BlueCluster : MonoBehaviour
         {
             var targets=new List<ObjectBase>();
             foreach(var u in Beam.Units())
-                if(Beam.Eligible(u,side) && (u.transform.position-transform.position).magnitude <= Reach*M)
+                if(kind.Endless ? Anyone(u) : Beam.Eligible(u,side) && (u.transform.position-transform.position).magnitude <= Reach*M)
                     targets.Add(u);
             float Cost(ObjectBase u)=>(u.transform.position-transform.position).magnitude+(side.RelationshipTo(u._taskforce)==RelationsState.Hostile?0:1e6f);
             targets.Sort((a,b)=>Cost(a).CompareTo(Cost(b)));       // enemies first, nearest first
             var open=new List<ObjectBase>();                       // the first 45 that no hill hides from here (0.45.1)
-            foreach(var u in targets) if(open.Count<Count*Aimed && Ground.Clear(transform.position,u.transform.position)) open.Add(u);
+            var clock=System.Diagnostics.Stopwatch.StartNew();                                // a line across the whole map takes milliseconds to follow: after 40 of them the rest goes unchecked
+            foreach(var u in targets) if(open.Count<Count*Aimed && (clock.ElapsedMilliseconds>40 || Ground.Clear(transform.position,u.transform.position))) open.Add(u);
             if(open.Count>0) targets=open;
             Entry.Log?.LogInfo($"PW-Mk1 railgun spheres acquired {targets.Count} targets");
             Sfx.Boom("pwmk1/sphere_fire",transform.position,2,3000,14);                     // 0.31.2, clean room: tools/sfx.py
             Sfx.Boom("pwmk1/rail_barrage",transform.position,2,3000,16);                   // 0.31.0
-            Shake.At(transform.position,1.5f,2500,1);
+            if(kind.Size>2) { Sfx.Boom("pwmk1/eufb_blast",transform.position,3,40000,0); Shake.At(transform.position,6,40000,9); }     // as the bomb itself (BlastWave)
+            else Shake.At(transform.position,1.5f,2500,1);
             var struck = new HashSet<ObjectBase>();
             // With nothing in reach any more they fire at the place of the ordered target (0.39.0): no beam at all looked broken.
             for(int i=0;i<Count*Aimed;i++)
             {
                 var start=lights[i%Count].transform.position;
-                var way=targets.Count>0 ? Pulse.Aim(start,targets[i%targets.Count]) : transform.position+toward+UnityEngine.Random.insideUnitSphere*(400*M)-start;
-                Pulse.Launch(owner,start,way,ammo,struck,reach:Reach);
+                var target=targets.Count>0 ? targets[i%targets.Count] : null;
+                float gap=target ? Vector3.Distance(start,target.transform.position)/M : 0, far=kind.Flight(gap), speed=kind.Speed(gap);
+                var way=target ? Pulse.Aim(start,target,speed,far) : transform.position+toward+UnityEngine.Random.insideUnitSphere*(400*M)-start;
+                Pulse.Launch(owner,start,way,ammo,struck,kind.Size,speed,reach:far,everyone:kind.Endless);
             }
             foreach(var c in arcs) if(c) c.Shot();
         }
