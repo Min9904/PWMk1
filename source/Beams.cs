@@ -170,6 +170,9 @@ internal sealed class BlueCluster : MonoBehaviour
                     targets.Add(u);
             float Cost(ObjectBase u)=>(u.transform.position-transform.position).magnitude+(side.RelationshipTo(u._taskforce)==RelationsState.Hostile?0:1e6f);
             targets.Sort((a,b)=>Cost(a).CompareTo(Cost(b)));       // enemies first, nearest first
+            var open=new List<ObjectBase>();                       // the first 45 that no hill hides from here (0.45.1)
+            foreach(var u in targets) if(open.Count<Count*Aimed && Ground.Clear(transform.position,u.transform.position)) open.Add(u);
+            if(open.Count>0) targets=open;
             Entry.Log?.LogInfo($"PW-Mk1 railgun spheres acquired {targets.Count} targets");
             Sfx.Boom("pwmk1/sphere_fire",transform.position,2,3000,14);                     // 0.31.2, clean room: tools/sfx.py
             Sfx.Boom("pwmk1/rail_barrage",transform.position,2,3000,16);                   // 0.31.0

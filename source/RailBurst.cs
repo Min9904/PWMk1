@@ -58,8 +58,7 @@ internal sealed class RailBurst : MonoBehaviour
             {
                 Vector3 at = owner.transform.TransformPoint(muzzle);
                 var units = Beam.Units();
-                ObjectBase best = null;
-                float score = float.MaxValue;
+                var order = new List<(float cost, ObjectBase unit)>();
                 foreach (var u in units)
                 {
                     if (!Beam.Eligible(u,owner._taskforce)) continue;
@@ -67,8 +66,14 @@ internal sealed class RailBurst : MonoBehaviour
                     if (dist > Pulse.Reach * BossWeapons.M) continue;
                     float cost = dist + (aimed.Contains(u) ? 10000 : 0);
                     if (fired == 0 && u == selected) cost = -1;
-                    if (cost < score) { best=u; score=cost; }
+                    order.Add((cost,u));
                 }
+                // the first that no hill hides; the ordered target in any case
+                order.Sort((a,b) => a.cost.CompareTo(b.cost));
+                ObjectBase best = order.Count > 0 ? order[0].unit : null;
+                if (best != null && !(fired == 0 && best == selected))
+                    foreach (var (_, u) in order)
+                        if (Ground.Clear(at,u.transform.position)) { best = u; break; }
                 if (best != null)
                 {
                     aimed.Add(best);

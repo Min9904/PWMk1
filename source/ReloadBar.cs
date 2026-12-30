@@ -20,6 +20,8 @@ internal sealed class ReloadBar : MonoBehaviour
     const float FadeIn = .15f, FadeOut = .45f;        // real seconds
     const float Gap = 4, Edge = 5, Info = 14;         // Info: the (i) at the right end
 
+    const string Mine = "PwReloadPart";
+
     sealed class Cell
     {
         internal WeaponEntry Entry;
@@ -62,7 +64,7 @@ internal sealed class ReloadBar : MonoBehaviour
         if (host == null || !host.IsLoaded) host = FindHost(view);
         if (host?.Content is not ObjectEffectorsViewModel now) { Forget(); return; }
         // a new selection brings a new model; the game can also rebuild single cells
-        if (now != model || cells.Count != now.WeaponEntries.Count && Time.unscaledTime > look || cells.Exists(c => !c.Box.IsLoaded))
+        if (now != model || cells.Count != Weapons(now) && Time.unscaledTime > look || cells.Exists(c => !c.Box.IsLoaded))
         {
             Forget();
             model = now;
@@ -70,6 +72,14 @@ internal sealed class ReloadBar : MonoBehaviour
             Collect(host);
         }
         foreach (var c in cells) Draw(c);
+    }
+
+    /// <summary>Only entries with ammunition get a bar. Teleport has none: counted in, the bar was built again on top of itself twice a second (0.45.1).</summary>
+    static int Weapons(ObjectEffectorsViewModel list)
+    {
+        int n = 0;
+        foreach (var e in list.WeaponEntries) if (e is WeaponEntry { IsAmmoEntry: true }) n++;
+        return n;
     }
 
     static void Forget()
@@ -99,9 +109,12 @@ internal sealed class ReloadBar : MonoBehaviour
 
     static void Add(Noesis.Grid box, WeaponEntry entry)
     {
+        for (int i = box.Children.Count - 1; i >= 0; i--)                                       // never two bars in one cell
+            if (box.Children[i] is FrameworkElement { Name: Mine }) box.Children.RemoveAt(i);
         var c = new Cell { Entry = entry, Box = box, Width = new ScaleTransform(0, 1), Aside = new TranslateTransform(0, 0) };
         c.Fill = new Border
         {
+            Name = Mine,
             Background = new SolidColorBrush(Noesis.Color.FromArgb(120, 0x27, 0x7d, 0xcd)),       // the game's own blue
             BorderBrush = new SolidColorBrush(Noesis.Color.FromArgb(255, 0x9c, 0xd2, 0xff)),
             BorderThickness = new Thickness(0, 0, 0, 2),
@@ -111,6 +124,7 @@ internal sealed class ReloadBar : MonoBehaviour
         };
         c.Timer = new TextBlock
         {
+            Name = Mine,
             HorizontalAlignment = Noesis.HorizontalAlignment.Left,
             VerticalAlignment = Noesis.VerticalAlignment.Center,
             Margin = new Thickness(Edge, 0, 0, 0),

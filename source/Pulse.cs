@@ -16,7 +16,8 @@ internal sealed class Pulse : MonoBehaviour
     AmmunitionParameters ammo;
     Vector3 origin, direction;
     double launched, ended = -1;
-    float length;
+    float length, safe;             // safe: so far the line is known to be over the ground (Ground)
+    bool dive, asked;               // it goes on under water: something of the enemy is down there in its path
     HashSet<ObjectBase> struck;
     RailShot shot;                  // the look; outlives this object while its smoke line fades
     static List<ObjectBase> snapshot;
@@ -83,8 +84,16 @@ internal sealed class Pulse : MonoBehaviour
                 next=along;
                 contact=true;
             }
+            // hills, the water and the sea floor stop it (0.45.1)
+            bool ground=Ground.Meets(origin,direction,ref safe,next,dive,out float stop);
+            if(ground && !dive && !asked && (origin+direction*stop).y<Ground.Slack && Ground.Floor(origin+direction*stop)<-Ground.Slack)
+            {
+                asked=true;
+                if(dive=Below(stop)) { safe=stop; ground=Ground.Meets(origin,direction,ref safe,next,true,out stop); }
+            }
+            if(ground) { next=stop; contact=false; }
             length=next;
-            if(contact || now-launched>=reach/speed)
+            if(contact || ground || now-launched>=reach/speed)
             {
                 ended=now;
                 if(shot) shot.End(length/M);
@@ -95,8 +104,8 @@ internal sealed class Pulse : MonoBehaviour
                     Ruin.Blast(origin+direction*length,blast/M,blast/M*1.2f,ammo,owner,"super railgun");
                 }
                 else RailBlast.Spawn(Top(origin+direction*length),size);
-                if(contact) Beam.Explosion(Top(origin+direction*length));
-                Entry.Log?.LogInfo($"PW pulse {(contact?"impact":"airburst")} at {now-launched:F2}s, {length/M:F0}m");
+                if(contact || ground) Beam.Explosion(Top(origin+direction*length));
+                Entry.Log?.LogInfo($"PW pulse {(ground?dive?"sea floor":"ground or water":contact?"impact":"airburst")} at {now-launched:F2}s, {length/M:F0}m");
             }
         }
         RailOnMap.Show(this,origin,origin+direction*length,size,owner,ended<0,ended<0?1:1-(float)(now-ended)/RailShot.Hazard);
@@ -115,8 +124,21 @@ internal sealed class Pulse : MonoBehaviour
     // weapons of the own side pass (0.26.0): the corridor, 750 m to each side for the super railgun, destroyed the EUFB and the missiles that had just been let go
     bool Valid(ObjectBase u) => u!=null && u!=owner && !u.IsDestroyed && !u._externalDestructionNotified && !(u is WeaponBase && owner!=null && u._taskforce==owner._taskforce);
 
-    /// <summary>A hit under water shows on the surface.</summary>
-    static Vector3 Top(Vector3 at) { at.y=Mathf.Max(at.y,0); return at; }
+    /// <summary>A submerged submarine or a torpedo of somebody else in the path beyond this point.</summary>
+    bool Below(float from)
+    {
+        foreach(var u in snapshot)
+        {
+            if(!Valid(u) || u.transform.position.y>-3*M || owner!=null && u._taskforce==owner._taskforce) continue;
+            var delta=u.transform.position-origin;
+            float along=Vector3.Dot(delta,direction);
+            if(along>from-radius && (delta-direction*along).sqrMagnitude<radius*radius) return true;
+        }
+        return false;
+    }
+
+    /// <summary>A hit under water shows on the surface, one in the ground on top of it.</summary>
+    static Vector3 Top(Vector3 at) { at.y=Mathf.Max(at.y,Ground.Surface(at,false)); return at; }
 
     static int Disabled(ObjectBase u)
     {

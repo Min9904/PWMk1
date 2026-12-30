@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.45.1 (2026-12-30)
+
+- Fixed: the reload timers on the weapon bar were drawn over each other again and again (since 0.45.0)
+- Fixed: railgun slugs flew on through hills and the sea floor. They now explode where they meet the ground or the water, and go under water only when a submarine is in their path
+- Rail Beam and Railgun Spheres choose targets that no hill hides first. The target you order is always shot at
+
 ## 0.45.0 (2026-12-30)
 
 - New in the weapon list: Teleport. One click puts the PW-Mk.I at its next waypoint. No cooldown, unlimited, never used by the AI
