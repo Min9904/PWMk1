@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.48.3 (2026-12-31)
+
+- After a hit the PW-Mk.I is invincible for 1 second, so a lasting beam or a burst no longer takes most of its health at once. Gun and CIWS rounds are not affected
+
 ## 0.48.2 (2026-12-31)
 
 - The Weapon Reference shows what the instant kill weapons really do: Damage 999999 and the true blast radius for Super Rail Beam, Calamity, EUFB and Blame Monarch

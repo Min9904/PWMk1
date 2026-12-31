@@ -18,7 +18,7 @@ namespace PWMk1;
 public class Entry : IAnchorChainMod
 {
     public const string Guid = "local.pwmk1";
-    public const string Version = "0.48.2";
+    public const string Version = "0.48.3";
 
     internal const float MaxSpeedKnots = 1728f;                 // 3200 km/h
     internal const float MaxSpeedMs = MaxSpeedKnots * 0.514444f;
@@ -270,7 +270,11 @@ internal static class HitPointsPatch
 {
     internal static int HitsToKill = 15;
 
-    sealed class Counter { public int Hits; }
+    /// <summary>Seconds after a hit in which no other one counts: Godzilla's breath hits 4 times a second and took 9 of 15 in one go, now 3.
+    /// Game time, so time compression changes nothing. Guns and CIWS (the durability in the ini) and crashes do not come through here.</summary>
+    internal const float Untouchable = 1;
+
+    sealed class Counter { public int Hits; public float Last = float.NegativeInfinity; }
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Aircraft, Counter> Hits = new();
 
     /// <summary>Hits it can still take.</summary>
@@ -284,6 +288,9 @@ internal static class HitPointsPatch
         if (__instance == null || !Entry.IsPw(__instance.Ap) || __instance.IsDestroyed)
             return true;
         Counter c = Hits.GetOrCreateValue(__instance);
+        if (Time.time - c.Last < Untouchable)
+            return false;
+        c.Last = Time.time;
         c.Hits++;
         if (c.Hits >= HitsToKill)
         {
