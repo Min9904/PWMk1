@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.48.1 (2026-12-31)
+
+- The weapon texts in the game say which weapons kill at once, and how far: Super Rail Beam 5 nm, Calamity 2 nm, EUFB and Blame Monarch 10.8 nm. Hull strength, armor and shields do not help against these
+
 ## 0.48.0 (2026-12-31)
 
 AI
