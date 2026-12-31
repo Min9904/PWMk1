@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.47.1 (2026-12-31)
+
+- Removed: the Fleet of Fog changes of 0.47.0, they were not meant for this mod
+
 ## 0.47.0 (2026-12-31)
 
 - Calamity: the missiles start at least 50 nm away from their targets, and their radars are on all the way
