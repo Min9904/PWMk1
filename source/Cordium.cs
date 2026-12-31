@@ -58,6 +58,7 @@ internal static class InterceptPatch
 
 internal sealed class Cordium : MonoBehaviour
 {
+    internal const float Kill = 3704;           // metres round a hit in which nothing is left: 2 nm
     const float M=BossWeapons.M;
     const int Group=3;
     const float Search=SwarmSpreadPatch.Vicinity*1852*M;            // 10 nm as for the BML-U (0.42.0, was 12 km)
@@ -238,7 +239,7 @@ internal sealed class Cordium : MonoBehaviour
         try { if(m) { CordiumBlast.Spawn(at,!hit); RedWorld.Flash(at,hit?1:.6f); } }
         catch(System.Exception e) { Entry.Log?.LogWarning("Cordium blast: "+e.Message); }
         // a hit destroys everything within 2 nm and does less and less out to 2.4 (0.36.0, was 285 / 700 m); one that is shot down only what its fire covers
-        try { if(m) Ruin.Blast(at,hit?3704:200,hit?4445:500,m._ap,m._launchPlatform,"Calamity blast"); }
+        try { if(m) Ruin.Blast(at,hit?Kill:200,hit?Kill*1.2f:500,m._ap,m._launchPlatform,"Calamity blast"); }
         catch(System.Exception e) { Entry.Log?.LogWarning("Calamity damage: "+e.Message); }
         if(!wave.broke && wave.gone>=Mathf.CeilToInt(wave.expected*Most)) wave.Break(m?at:wave.center);
     }

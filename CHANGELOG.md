@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.48.2 (2026-12-31)
+
+- The Weapon Reference shows what the instant kill weapons really do: Damage 999999 and the true blast radius for Super Rail Beam, Calamity, EUFB and Blame Monarch
+
 ## 0.48.1 (2026-12-31)
 
 - The weapon texts in the game say which weapons kill at once, and how far: Super Rail Beam 5 nm, Calamity 2 nm, EUFB and Blame Monarch 10.8 nm. Hull strength, armor and shields do not help against these

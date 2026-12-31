@@ -18,7 +18,7 @@ namespace PWMk1;
 public class Entry : IAnchorChainMod
 {
     public const string Guid = "local.pwmk1";
-    public const string Version = "0.48.1";
+    public const string Version = "0.48.2";
 
     internal const float MaxSpeedKnots = 1728f;                 // 3200 km/h
     internal const float MaxSpeedMs = MaxSpeedKnots * 0.514444f;
@@ -82,6 +82,8 @@ public class Entry : IAnchorChainMod
                 try { harmony.CreateClassProcessor(brain).Patch(); } catch (Exception e) { Log.LogWarning(brain.Name + " off: " + e.Message); }
             foreach (var fury in new[] { typeof(FuryTurretPatch), typeof(FuryReachPatch) })
                 try { harmony.CreateClassProcessor(fury).Patch(); } catch (Exception e) { Log.LogWarning(fury.Name + " off: " + e.Message); }
+            foreach (var page in new[] { typeof(ReferenceRadiusPatch), typeof(ReferenceDamagePatch) })
+                try { harmony.CreateClassProcessor(page).Patch(); } catch (Exception e) { Log.LogWarning(page.Name + " off: " + e.Message); }
             harmony.CreateClassProcessor(typeof(QuietContactPatch)).Patch();
             harmony.CreateClassProcessor(typeof(StrikeTargetPatch)).Patch();
             harmony.CreateClassProcessor(typeof(Storm)).Patch();
