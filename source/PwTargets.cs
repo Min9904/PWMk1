@@ -53,8 +53,20 @@ internal static class PwTargetPatch
 [HarmonyPatch(typeof(SeekerBase),"isValidTarget")]
 internal static class PwSeekerPatch
 {
-    static void Postfix(SeekerBase __instance,WeaponBase ____ammoObject,ObjectBase __0,ref bool __result)
+    // A BML-U has its own target and takes no other while that lives (0.41.0): all others are turned down here, before the game looks at them. 82 missiles asked about everything on the map, 12,000 times a
+    // frame, and with that took a sixth of it (measured 12-31: 27 of 175 ms). Chaff goes on to the game's own test.
+    static bool Prefix(WeaponBase ____ammoObject,ObjectBase __0,ref bool __result)
     {
+        if(____ammoObject is not Missile m || !NeedleHoming.Is(m) || !__0 || __0._type==ObjectBase.ObjectType.Chaff) return true;
+        var target=m.CurrentIntendedTargetObject;
+        if(ReferenceEquals(__0,target) || !PwTargets.Live(target) || !Entry.IsPw(m._launchPlatform?._obp)) return true;
+        __result=false;
+        return false;
+    }
+
+    static void Postfix(SeekerBase __instance,WeaponBase ____ammoObject,ObjectBase __0,ref bool __result,bool __runOriginal)
+    {
+        if(!__runOriginal) return;                   // turned down above
         var id=__instance._ap?._ammunitionFileName;
         if(id=="pwmk1_cordium" || id==Eufb.Ammo)
         {

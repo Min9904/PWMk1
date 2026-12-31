@@ -25,6 +25,7 @@ internal sealed class RailBurst : MonoBehaviour
     AmmunitionParameters ammo;
     RailCharge charge;
     float size = 1, speed = Pulse.Speed, blast;
+    const double Rate = 6;                              // slugs a second
     int shots = 6;                                      // 0.30.0, as in Kings
     const float WindUp = 1.065f, Low = .45f;            // seconds from the charge sound to the shot (0.30.0); the super railgun's are played lower and so longer (.62 until 0.30.0)
     float lead = WindUp;
@@ -41,7 +42,7 @@ internal sealed class RailBurst : MonoBehaviour
         burst.start = GameTime.missionElapsedTime + burst.lead;
         var hum = Sfx.Ride(ac.transform, at, "pwmk1/railgun_charge", 1, super ? 40 : 15, false, 20);
         if (hum) hum.pitch = super ? Low : 1;
-        burst.charge = RailCharge.Attach(ac.transform, burst.muzzle, burst.lead + (burst.shots - 1) / 3f + (super ? 1 : .25f), burst.size);
+        burst.charge = RailCharge.Attach(ac.transform, burst.muzzle, burst.lead + (burst.shots - 1) / (float)Rate + (super ? 1 : .25f), burst.size);
         burst.Update();
     }
 
@@ -54,7 +55,7 @@ internal sealed class RailBurst : MonoBehaviour
         { Destroy(this); return; }
         try
         {
-            while (fired < shots && GameTime.missionElapsedTime-start >= fired / 3.0)
+            while (fired < shots && GameTime.missionElapsedTime-start >= fired / Rate)
             {
                 Vector3 at = owner.transform.TransformPoint(muzzle);
                 var units = Beam.Units();
@@ -68,6 +69,13 @@ internal sealed class RailBurst : MonoBehaviour
                     if (fired == 0 && u == selected) cost = -1;
                     order.Add((cost,u));
                 }
+                bool few = shots > 1 && order.FindAll(o => o.unit is not WeaponBase && PwTargets.Hostile(owner,o.unit)).Count < Pulse.Few;
+                // Missiles are always the nearest: the first half of a burst is for ships, aircraft and land targets (0.48.0)
+                if (fired < Mathf.CeilToInt(shots * SwarmSpreadPatch.Least))
+                {
+                    bool Real(ObjectBase u) => u == selected && fired == 0 || u is not WeaponBase && PwTargets.Hostile(owner,u);
+                    if (order.Exists(o => Real(o.unit) && Ground.Clear(at,o.unit.transform.position))) order.RemoveAll(o => !Real(o.unit));
+                }
                 // the first that no hill hides; the ordered target in any case
                 order.Sort((a,b) => a.cost.CompareTo(b.cost));
                 ObjectBase best = order.Count > 0 ? order[0].unit : null;
@@ -78,6 +86,7 @@ internal sealed class RailBurst : MonoBehaviour
                 {
                     aimed.Add(best);
                     fallback = Pulse.Aim(at,best,speed);
+                    if (few && fired % 3 != 0) fallback = Pulse.Fan(at,best,fallback,180,420);       // two of six straight at it, four round it
                 }
                 fired++;
                 Entry.Log?.LogInfo($"PW rail {fired}/{shots} at {best?.name ?? "last bearing"} distinct={aimed.Count}");

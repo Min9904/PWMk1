@@ -176,18 +176,28 @@ internal sealed class BlueCluster : MonoBehaviour
             foreach(var u in Beam.Units())
                 if(kind.Endless ? Anyone(u) : Beam.Eligible(u,side) && (u.transform.position-transform.position).magnitude <= Reach*M)
                     targets.Add(u);
-            float Cost(ObjectBase u)=>(u.transform.position-transform.position).magnitude+(side.RelationshipTo(u._taskforce)==RelationsState.Hostile?0:1e6f);
+            bool Real(ObjectBase u)=>u==ordered || u is not WeaponBase && side.RelationshipTo(u._taskforce)==RelationsState.Hostile;       // ships, aircraft and land targets before missiles (0.48.0)
+            float Cost(ObjectBase u)=>(u.transform.position-transform.position).magnitude+(side.RelationshipTo(u._taskforce)==RelationsState.Hostile || !kind.Endless && Real(u)?0:1e6f)+(kind.Endless || Real(u)?0:1e5f);
             targets.Sort((a,b)=>Cost(a).CompareTo(Cost(b)));       // enemies first, nearest first
             var open=new List<ObjectBase>();                       // the first 45 that no hill hides from here (0.45.1)
             var clock=System.Diagnostics.Stopwatch.StartNew();                                // a line across the whole map takes milliseconds to follow: after 40 of them the rest goes unchecked
             foreach(var u in targets) if(open.Count<Count*Aimed && (clock.ElapsedMilliseconds>40 || Ground.Clear(transform.position,u.transform.position))) open.Add(u);
             if(open.Count>0) targets=open;
-            Entry.Log?.LogInfo($"PW-Mk1 railgun spheres acquired {targets.Count} targets");
+            if(!kind.Endless && targets.Count>0)
+            {
+                int real=targets.FindAll(Real).Count;                // they come first in the list
+                targets.Sort((a,b)=>Cost(a).CompareTo(Cost(b)));
+                targets=SwarmSpreadPatch.Deal(real,targets.Count-real,Count*Aimed).ConvertAll(i=>targets[i]);
+                Entry.Log?.LogInfo($"PW-Mk1 railgun spheres: {targets.FindAll(u=>u is not WeaponBase).Count} of {targets.Count} slugs for {real} targets, the rest for weapons in the air");
+            }
             Sfx.Boom("pwmk1/sphere_fire",transform.position,2,3000,14);                     // 0.31.2, clean room: tools/sfx.py
             Sfx.Boom("pwmk1/rail_barrage",transform.position,2,3000,16);                   // 0.31.0
             if(kind.Size>2) { Sfx.Boom("pwmk1/eufb_blast",transform.position,3,40000,0); Shake.At(transform.position,6,40000,9); }     // as the bomb itself (BlastWave)
             else Shake.At(transform.position,1.5f,2500,1);
             var struck = new HashSet<ObjectBase>();
+            var tally = new Dictionary<ObjectBase,int>();
+            var sent = new Dictionary<ObjectBase,int>();           // slugs for each target so far
+            bool few = !kind.Endless && new HashSet<ObjectBase>(targets.FindAll(u=>u is not WeaponBase)).Count < Pulse.Few;
             // With nothing in reach any more they fire at the place of the ordered target (0.39.0): no beam at all looked broken.
             for(int i=0;i<Count*Aimed;i++)
             {
@@ -195,7 +205,13 @@ internal sealed class BlueCluster : MonoBehaviour
                 var target=targets.Count>0 ? targets[i%targets.Count] : null;
                 float gap=target ? Vector3.Distance(start,target.transform.position)/M : 0, far=kind.Flight(gap), speed=kind.Speed(gap);
                 var way=target ? Pulse.Aim(start,target,speed,far) : transform.position+toward+UnityEngine.Random.insideUnitSphere*(400*M)-start;
-                Pulse.Launch(owner,start,way,ammo,struck,kind.Size,speed,reach:far,everyone:kind.Endless);
+                if(few && target)
+                {
+                    sent.TryGetValue(target,out int before);
+                    sent[target]=before+1;
+                    if(before>=5) way=Pulse.Fan(start,target,way,0,750);        // five straight at it, the rest all round it
+                }
+                Pulse.Launch(owner,start,way,ammo,struck,kind.Size,speed,reach:far,everyone:kind.Endless,tally:tally);
             }
             foreach(var c in arcs) if(c) c.Shot();
         }

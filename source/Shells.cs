@@ -21,20 +21,21 @@ internal sealed class Shells : MonoBehaviour
     const int Most = 512;
 
     // ---- balance ----
-    internal static float Rate = 15;            // rounds per second and mount, both mounts in step: twin bolts with gaps instead of one line (the game counts five rounds of ammunition for each)
+    internal static float Rate = 30;            // rounds per second and mount, both mounts in step: twin bolts with gaps instead of one line (the game counts five rounds of ammunition for each)
     internal static float Spread = 20;          // milliradians, one standard deviation to each side (the game's sampleGauss has a third of it)
-    internal static float MissileSize = 1.6f;   // metres from the middle that still count as a hit: the bolt has to touch it
+    internal static float MissileSize = 8;      // metres from the middle that still count as a hit: it bursts beside the missile (1.6 until 0.48.0)
     internal static float AircraftSize = 7;     // the same for a 12 t fighter; grows with the cube root of the empty weight
     // Mean damage of one hit in the game's gun durability. Missiles: set so that about 30 percent of the SM-2s of the Bunker Hill duel
     // are shot down: slow ones more, several at once less. SM-2 1.25, fighter about 2.
-    internal static float Punch = .4f, PunchAircraft = .7f;
+    internal static float Punch = 3, PunchAircraft = .7f;      // missiles .4 until 0.48.0
+    internal static float Steer = 160;          // degrees a second a round bends after its missile (0.48.0): straight ones missed whatever turned, and the jet itself turns all the time
     internal static float TooLate = 45;         // metres: a missile hit this close still arrives
 
     // ---- look ----
     internal static float Glow = 4.2f, Wide = 1.1f, Long = 20;   // metres; Wide = 50 times a 20 mm round
     const float Seen = .0009f;                  // smallest width on screen, radians
 
-    struct Shell { public Vector3 At, Dir, Push; public float Age, Life, Phase; public bool Surface; }
+    struct Shell { public Vector3 At, Dir, Push; public float Age, Life, Phase; public bool Surface; public ObjectBase Prey; }
     struct Flash { public Vector3 At; public Transform On; public double Born; public float Size, Life; }
 
     static readonly ConditionalWeakTable<WeaponSystemCIWS, Shells> all = new();
@@ -104,7 +105,7 @@ internal sealed class Shells : MonoBehaviour
             shells.Add(new Shell
             {
                 At = start, Dir = (aim + right * a + up * b).normalized, Push = push, Phase = UnityEngine.Random.value * 6.28f,
-                Life = 1.12f * ammo._launchRangesInUnity.y / Mathf.Max(.01f, speed), Surface = !air
+                Life = 1.12f * ammo._launchRangesInUnity.y / Mathf.Max(.01f, speed), Surface = !air, Prey = target is WeaponBase ? target : null
             });
             Fired++;
             Light(Vector3.zero, 8, .07f, muzzle);
@@ -146,6 +147,12 @@ internal sealed class Shells : MonoBehaviour
         for (int i = shells.Count - 1; i >= 0; i--)
         {
             var s = shells[i];
+            if (s.Prey && now.TryGetValue(s.Prey, out var prey) && s.Age > .04f)
+            {
+                Vector3 move = before.TryGetValue(s.Prey, out var was) && (prey - was).magnitude < 3000 * M * dt ? (prey - was) / dt : s.Prey.UnityVelocityVector;
+                Vector3 want = Utils.CalculateInterceptPosition(s.At, speed, prey, move - s.Push).interceptPosition - s.At;
+                if (want.sqrMagnitude > 1e-8f && Vector3.Dot(want, s.Dir) > 0) s.Dir = Vector3.RotateTowards(s.Dir, want.normalized, Steer * Mathf.Deg2Rad * dt, 0);
+            }
             Vector3 from = s.At, way = (s.Dir * speed + s.Push) * dt, to = from + way;
             s.Age += dt;
             if (Strike(from, to, dt) || s.Surface && Ground(from, way)) { shells.RemoveAt(i); continue; }
@@ -166,7 +173,7 @@ internal sealed class Shells : MonoBehaviour
     {
         near.Clear();
         if (host == null || host._taskforce == null) return;
-        float reach = 3500 * M;
+        float reach = 4500 * M;
         Vector3 here = hostBefore;
         foreach (var side in new[] { Globals._enemyTaskforce, Globals._playerTaskforce, Globals._neutralTaskforce })
         {

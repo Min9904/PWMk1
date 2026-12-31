@@ -37,7 +37,7 @@ internal sealed class Supermanoeuvre
 
     bool active;
     float age, rest, gained, calm = Back;                            // counted in physics steps: the mission clock moves only once a frame
-    double seen;
+    double seen, missed = -1;                   // missed: it does not react to shells and slugs until then
     float turn, swing, roll;                    // degrees, seconds, degrees
     Vector3 nose, axis, goal, before;           // first heading, axis of the swing, new direction, momentum at the start (units/s)
     internal Vector3 Momentum;
@@ -55,7 +55,7 @@ internal sealed class Supermanoeuvre
         if (ac == null || dt <= 0) return false;
         var s = all.GetValue(ac, _ => new Supermanoeuvre());
         double now = GameTime.missionElapsedTime;
-        if (now < s.seen) { s.active = false; s.rest = 0; }                             // another mission or save
+        if (now < s.seen) { s.active = false; s.rest = 0; s.missed = -1; }                             // another mission or save
         s.seen = now;
         s.rest = Mathf.Max(0, s.rest - dt);
         s.calm = Mathf.Min(Back, s.calm + dt);
@@ -68,10 +68,17 @@ internal sealed class Supermanoeuvre
         }
         if (!s.active)
         {
-            if (s.rest > 0 || !ac._isInFlight || ac.IsDestroyed || ac.isLanding || body.Velocity < 60) return false;
-            var threat = Closest(ac);
-            if (threat == null) return false;
-            s.Begin(body, threat);
+            // the AI's long rest is for missiles; a shell or a slug may break it after 1.5 s, or the missiles would take every turn (seen in a duel: 13 to 2)
+            bool resting = s.rest > 0;
+            if (resting && !(s.rest < 4 * Rest - 1.5f && Brain.Crewed(ac)) || !ac._isInFlight || ac.IsDestroyed || ac.isLanding || body.Velocity < 60) return false;
+            var threat = resting ? null : Closest(ac);
+            if (threat != null) s.Begin(body, (threat.transform.position - body.transform.position).normalized, $"{threat.getUIDAndName()} at {Vector3.Distance(threat.transform.position, body.transform.position) / M:0} m");
+            else if (Brain.Crewed(ac) && now >= s.missed && Shot(ac, out var from, out var what))
+            {
+                if (Random.value > Sees) { s.missed = now + 1.5; return false; }        // this one it does not see coming
+                s.Begin(body, from, what);
+            }
+            else return false;
         }
         s.age += dt;
         s.Move(body, dt);
@@ -103,7 +110,60 @@ internal sealed class Supermanoeuvre
         return first;
     }
 
-    void Begin(FixedWingFlightPhysics body, WeaponBase threat)
+    const float Shell = 90;                     // metres: a shell that will pass nearer than this is one to dodge
+    internal static float Sees = .6f;           // it tries to get out of the way of so many of them, not of all
+    const float Small = 2;                      // Power: weaker shells, below about 76 mm, are not worth it
+    static readonly AccessTools.FieldRef<Projectile, Vector3> path = AccessTools.FieldRefAccess<Projectile, Vector3>("_pathVelocity"), place = AccessTools.FieldRefAccess<Projectile, Vector3>("_currentPos");
+
+    /// <summary>A shell or a rail slug that will be here within Near seconds (0.48.0): the AI pilot only.</summary>
+    static bool Shot(Aircraft ac, out Vector3 from, out string what)
+    {
+        Vector3 here = ac.transform.position, own = ac.UnityVelocityVector, best = default;
+        float soonest = Near;
+        string name = null;
+        void Look(Vector3 at, Vector3 way, float radius, string kind)
+        {
+            Vector3 to = here - at, rate = own - way;               // how the way between the two changes
+            float speed = rate.sqrMagnitude;
+            if (speed < 1e-6f) return;
+            float time = -Vector3.Dot(to, rate) / speed;
+            if (time <= 0 || time >= soonest || (to + rate * time).sqrMagnitude > radius * radius) return;
+            soonest = time;
+            best = rate.normalized;                                 // seen from the aircraft it comes from there
+            name = kind;
+        }
+        foreach (var p in Singleton<ProjectileManager>.Instance._activeProjectiles)
+        {
+            if (p?._pp == null || p._taskforce == null || p._taskforce == ac._taskforce || p._launchPlatform == ac || p._pp._warheadPower < Small) continue;
+            Vector3 at = place(p);
+            if ((at - here).sqrMagnitude < 12000 * M * (12000 * M)) Look(at, path(p), Shell * M, "a shell");
+        }
+        foreach (var (at, way, radius) in Pulse.Incoming(ac)) Look(at, way, radius * 1.3f, "a rail slug");
+        // the zone round a slug's path burns on for some seconds: not into it
+        Vector3 there = here + own * Near;
+        foreach (var (a, b, radius) in Pulse.Burning(ac))
+        {
+            Vector3 near = Closest(a, b, here), next = Closest(a, b, there);
+            float now = (near - here).magnitude, then = (next - there).magnitude;
+            if (now <= radius || then >= radius * 1.1f && Vector3.Dot(near - here, next - there) > 0) continue;       // in it already, or not into it and not through it
+            float time = Near * Mathf.Clamp01((now - radius) / Mathf.Max(1e-4f, now + (Vector3.Dot(near - here, next - there) > 0 ? -then : then)));
+            if (time >= soonest) continue;
+            soonest = time;
+            best = (near - here).normalized;
+            name = "the burning path of a slug";
+        }
+        from = best;
+        what = name == null ? null : $"{name}, {soonest:0.0} s away";
+        return name != null;
+    }
+
+    static Vector3 Closest(Vector3 a, Vector3 b, Vector3 to)
+    {
+        Vector3 way = b - a;
+        return a + way * Mathf.Clamp01(Vector3.Dot(to - a, way) / Mathf.Max(1e-9f, way.sqrMagnitude));
+    }
+
+    void Begin(FixedWingFlightPhysics body, Vector3 from, string what)
     {
         var t = body.transform;
         active = true;
@@ -111,14 +171,14 @@ internal sealed class Supermanoeuvre
         Begun++;
         nose = t.forward;
         Momentum = before = nose * (body.Velocity * M);
-        goal = Choose(t.position, (threat.transform.position - t.position).normalized);
+        goal = Choose(t.position, from);
 
         turn = Vector3.Angle(nose, goal);
         axis = Vector3.Cross(nose, goal);
         axis = axis.sqrMagnitude > 1e-6f ? axis.normalized : -t.right;
         swing = Mathf.Clamp(turn / Swing, Shortest, Longest);
         roll = Vector3.SignedAngle(Vector3.Cross(axis, nose), t.up, nose);              // it rolls so that the nose is always pulled up, never pushed
-        Entry.Log?.LogInfo($"PW-Mk1 {body._aircraft.name} supermanoeuvre: {turn:0} degrees in {swing:0.0} s, {threat.getUIDAndName()} at {Vector3.Distance(threat.transform.position, t.position) / M:0} m");
+        Entry.Log?.LogInfo($"PW-Mk1 {body._aircraft.name} supermanoeuvre: {turn:0} degrees in {swing:0.0} s, {what}");
     }
 
     /// <summary>A random direction square to the missile, give or take Lean, that stays clear of the ground.</summary>
@@ -170,7 +230,7 @@ internal sealed class Supermanoeuvre
         body._aircraft._velocityVecInUnity = Momentum;
         if (since < Run) return;
         active = false;
-        rest = Rest;
+        rest = Brain.Crewed(body._aircraft) ? 4 * Rest : Rest;         // the AI pilot does it a quarter as often (0.48.0)
         calm = 0;
     }
 

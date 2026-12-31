@@ -174,5 +174,14 @@ internal sealed class Gear
 [HarmonyPatch(typeof(Aircraft), nameof(Aircraft.OnUpdateEveryFrame))]
 internal static class GearPatch
 {
-    static void Postfix(Aircraft __instance) => Gear.Tick(__instance);
+    static bool failed;
+    static void Postfix(Aircraft __instance)
+    {
+        Gear.Tick(__instance);
+        if (__instance && Entry.IsPw(__instance._obp)) HpTag.Tick(__instance);
+        // Reloading does not depend on the flight physics any more (0.48.0): on deck, or held by another mod, the weapons stayed empty.
+        if (failed || !__instance || !Entry.IsPw(__instance._obp) || __instance.IsDestroyed || GameTime.IsPaused()) return;
+        try { ReloadSoon.Tick(__instance); Refill.Tick((AircraftParameters)__instance._obp); }
+        catch (System.Exception e) { failed = true; Entry.Log?.LogWarning("reload: " + e); }
+    }
 }

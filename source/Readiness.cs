@@ -95,7 +95,7 @@ internal static class ReloadSoon
     static readonly ConditionalWeakTable<Aircraft,List<WeaponSystem>> all=new();
     static readonly System.Reflection.MethodInfo topUp=AccessTools.Method(typeof(WeaponSystemLauncher),"TryTopUpRails");
 
-    /// <summary>Every physics step.</summary>
+    /// <summary>Every frame.</summary>
     internal static void Tick(Aircraft ac)
     {
         if(!all.TryGetValue(ac,out var list)) {

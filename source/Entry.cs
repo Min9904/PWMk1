@@ -18,7 +18,7 @@ namespace PWMk1;
 public class Entry : IAnchorChainMod
 {
     public const string Guid = "local.pwmk1";
-    public const string Version = "0.47.1";
+    public const string Version = "0.48.0";
 
     internal const float MaxSpeedKnots = 1728f;                 // 3200 km/h
     internal const float MaxSpeedMs = MaxSpeedKnots * 0.514444f;
@@ -80,6 +80,8 @@ public class Entry : IAnchorChainMod
                 try { harmony.CreateClassProcessor(ping).Patch(); } catch (Exception e) { Log.LogWarning(ping.Name + " off: " + e.Message); }
             foreach (var brain in new[] { typeof(BrainCoursePatch), typeof(BrainOnlyPatch), typeof(BrainNeverPatch), typeof(BrainStayPatch) })
                 try { harmony.CreateClassProcessor(brain).Patch(); } catch (Exception e) { Log.LogWarning(brain.Name + " off: " + e.Message); }
+            foreach (var fury in new[] { typeof(FuryTurretPatch), typeof(FuryReachPatch) })
+                try { harmony.CreateClassProcessor(fury).Patch(); } catch (Exception e) { Log.LogWarning(fury.Name + " off: " + e.Message); }
             harmony.CreateClassProcessor(typeof(QuietContactPatch)).Patch();
             harmony.CreateClassProcessor(typeof(StrikeTargetPatch)).Patch();
             harmony.CreateClassProcessor(typeof(Storm)).Patch();
@@ -146,6 +148,7 @@ internal static class SpeedClampPatch
             __instance.Velocity = Entry.MaxSpeedMs;
         try { Brain.Tick(__instance._aircraft); }
         catch (Exception e) { Entry.Log?.LogWarning("computer pilot: " + e); }
+        Fury.Tick(__instance._aircraft);
         try { AegisMission.Tick(__instance._aircraft); }
         catch (Exception e) { Entry.Log?.LogWarning("Aegis mission: " + e.Message); }
         try { EmberTrail.Tick(__instance._aircraft); }
@@ -156,10 +159,6 @@ internal static class SpeedClampPatch
         catch (Exception e) { Entry.Log?.LogWarning("afterburners: " + e.Message); }
         try { Racks.Tick(__instance._aircraft); }
         catch (Exception e) { Entry.Log?.LogWarning("racks: " + e.Message); }
-        try { ReloadSoon.Tick(__instance._aircraft); }
-        catch (Exception e) { Entry.Log?.LogWarning("reload: " + e.Message); }
-        try { Refill.Tick(ap); }
-        catch (Exception e) { Entry.Log?.LogWarning("refill: " + e.Message); }
     }
 }
 
@@ -180,13 +179,20 @@ internal static class AgileTurnPatch
     internal static bool Steers(FixedWingFlightPhysics body)
     {
         Aircraft ac = body._aircraft;
-        return Entry.IsPw(body._aircraftParameters) && !body.controlOverride && ac != null && ac._isInFlight && !ac.isLanding && !ac.isLoitering && !ac._playerCommandOverride;
+        // loitering (no waypoint left) is the game's flying, but not when the AI pilot has a target: it flew on straight through 90 missiles (0.48.0)
+        return Entry.IsPw(body._aircraftParameters) && !body.controlOverride && ac != null && ac._isInFlight && !ac.isLanding && (!ac.isLoitering || Brain.Target(ac)) && !ac._playerCommandOverride;
     }
 
     static bool Prefix(FixedWingFlightPhysics __instance)
     {
         if (!Steers(__instance))
             return true;
+        if (Brain.Fly(__instance))
+        {
+            __instance.PitchRate = __instance.YawRate = __instance.BankRate = 0f;
+            EffectiveInput(__instance) = Vector3.zero;
+            return false;
+        }
         Vector3 err = __instance.PositionError;
         if (err.sqrMagnitude < 1e-8f)
             return true;
@@ -264,6 +270,12 @@ internal static class HitPointsPatch
 
     sealed class Counter { public int Hits; }
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Aircraft, Counter> Hits = new();
+
+    /// <summary>Hits it can still take.</summary>
+    internal static int Left(Aircraft ac) => ac && Hits.TryGetValue(ac, out var c) ? Math.Max(0, HitsToKill - c.Hits) : HitsToKill;
+
+    /// <summary>What is left of it: 1 unhurt, 0 gone.</summary>
+    internal static float Health(Aircraft ac) => ac && Hits.TryGetValue(ac, out var c) ? Mathf.Clamp01(1 - c.Hits / (float)HitsToKill) : 1;
 
     static bool Prefix(Aircraft __instance)
     {
@@ -396,7 +408,7 @@ internal static class SwarmSpreadPatch
     internal const float ConeHalfAngle = 30f;
     internal const double SalvoGapSeconds = 4.0;
 
-    sealed class Salvo { public double Last = -1; public int Fired; public readonly System.Collections.Generic.List<ObjectBase> Targets = new(); public int Next; }
+    sealed class Salvo { public double Last = -1; public int Fired; public readonly System.Collections.Generic.List<ObjectBase> Targets = new(); }
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ObjectBase, Salvo> Salvos = new();
 
     static void Prefix(Missile __instance, ref ObjectBase targetObject, ref Vector3 bearingOnlyTargetPosition, WeaponSystem weaponSystem)
@@ -412,24 +424,26 @@ internal static class SwarmSpreadPatch
             if (s.Last < 0 || now < s.Last || now - s.Last > SalvoGapSeconds || s.Fired>=count)
             {
                 s.Targets.Clear();
-                s.Next = s.Fired = 0;
+                s.Fired = 0;
                 Collect(pw, targetObject, __instance._ap._launchRangesInUnity.y, s.Targets);
-                Entry.Log?.LogInfo($"PW swarm starting: {count} rounds, {s.Targets.Count} candidates");
+                int all = s.Targets.Count, real = s.Targets.FindIndex(t => t is WeaponBase);
+                if (real < 0) real = all;
+                var deal = Deal(real, all - real, count).ConvertAll(i => s.Targets[i]);
+                s.Targets.Clear();
+                s.Targets.AddRange(deal);
+                Entry.Log?.LogInfo($"PW swarm starting: {count} rounds, {real} targets, {all - real} weapons in the air; {deal.FindAll(t => t is not WeaponBase).Count} go for the targets");
             }
             s.Last = now;
             s.Fired++;
             // Weapons can be destroyed or returned to the pool during a salvo.
             // Never pass a dead contact to CommonLaunchSettings.
+            // One whose target is gone by now takes the next that is left, and a dealt one goes to the back: the list serves a salvo of any size.
             while(s.Targets.Count>0)
             {
-                s.Next%=s.Targets.Count;
-                var t=s.Targets[s.Next];
-                if(!PwTargets.Live(t) || !Beam.Eligible(t,pw._taskforce))
-                {
-                    s.Targets.RemoveAt(s.Next);
-                    continue;
-                }
-                s.Next++;
+                var t=s.Targets[0];
+                s.Targets.RemoveAt(0);
+                if(!PwTargets.Live(t) || !Beam.Eligible(t,pw._taskforce)) continue;
+                s.Targets.Add(t);
                 targetObject=t;
                 bearingOnlyTargetPosition=t.transform.position;
                 return;
@@ -453,9 +467,28 @@ internal static class SwarmSpreadPatch
 
     internal const float Vicinity = 10;         // nm round the ordered target
 
+    internal const int Each = 4;                // BML-Us for every ship, aircraft and land target before the first one goes for a missile in the air
+    internal const float Least = .5f;           // and never less than this share of a salvo
+
     /// <summary>
-    /// Whom the salvo is dealt out to, one missile each in turn: the ordered target, every enemy round it, nearest first, wherever the nose points (0.41.0), then the others in the
-    /// cone ahead. With up to 82 of them each one gets a missile. Ships, aircraft and submarines come before missiles in the air.
+    /// Who gets the missiles of a salvo (0.48.0; it was one each in turn, and with 80 missiles
+    /// in the air two of 82 went for the ships). First Each for every real target, at least the share Least; then one for every weapon in the air; all the rest for the real targets again.
+    /// Returns places in the list: real targets are 0 to real - 1, weapons follow.
+    /// </summary>
+    internal static System.Collections.Generic.List<int> Deal(int real, int weapons, int count)
+    {
+        var deal = new System.Collections.Generic.List<int>(count);
+        int first = real == 0 ? 0 : Math.Min(count, Math.Max(real * Each, (int)Math.Ceiling(count * Least)));
+        for (int i = 0; i < first; i++) deal.Add(i % real);
+        for (int i = 0; i < weapons && deal.Count < count; i++) deal.Add(real + i);
+        if (real + weapons > 0)
+            for (int i = first; deal.Count < count; i++) deal.Add(real > 0 ? i % real : (i - first) % weapons);
+        return deal;
+    }
+
+    /// <summary>
+    /// Everybody the salvo can go for: the ordered target, every enemy round it, nearest first, wherever the nose points (0.41.0), then the others in the cone ahead. Ships, aircraft,
+    /// submarines and land targets come before weapons in the air.
     /// </summary>
     static void Collect(ObjectBase pw, ObjectBase ordered, float rangeUnity, System.Collections.Generic.List<ObjectBase> into)
     {
@@ -471,8 +504,9 @@ internal static class SwarmSpreadPatch
             found.Add((aside + (aside > near ? 1e5f : 0) + (o is WeaponBase ? 1e6f : 0), o));
         }
         found.Sort((a, b) => a.cost.CompareTo(b.cost));
-        if (ordered != null && !ordered.IsDestroyed) into.Add(ordered);
-        foreach (var f in found) into.Add(f.unit);
+        if (ordered != null && !ordered.IsDestroyed) found.Insert(0, (0, ordered));
+        foreach (var f in found) if (f.unit is not WeaponBase) into.Add(f.unit);
+        foreach (var f in found) if (f.unit is WeaponBase) into.Add(f.unit);
     }
 }
 

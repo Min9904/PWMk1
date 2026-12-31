@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.48.0 (2026-12-31)
+
+AI
+- Set your own PW-Mk.I to Weapons Free and the AI flies it. Weapons Tight or Hold gives it back. You can still order any weapon yourself meanwhile
+- The AI is a real pilot now: it comes in close, passes over its target, breaks away and returns from another side. It gets on the tail of aircraft and brakes hard when somebody sits behind it. Missiles, shells and railgun slugs it dodges at the last moment
+- It picks other PW-Mk.Is first, then whoever shoots at it, then whatever could. It judges units by the weapons they carry, so units from other mods work too
+- It uses missiles and railguns only: BML-U, STDM, Rail Beam and Railgun Spheres. No nose guns any more
+- Its BML-U cooldown depends on its health: one minute unhurt, 10 seconds when nearly dead (it was always 5 minutes)
+- Every enemy unit now fires everything it has at your PW-Mk.I, units from other mods too. Your own units and allies shoot as usual
+
+Weapons
+- Rail Beam: the six slugs of a burst come twice as fast
+- Rail Beam and Railgun Spheres: 600 damage a slug instead of 3000. One burst still sinks a cruiser or a carrier
+- Rail Beam and Railgun Spheres hit ships all along the hull, no longer only in the middle. Up to nine slugs of a set of spheres count against one ship (it was one)
+- With fewer than nine targets about, Rail Beam and Railgun Spheres fan their slugs out round an aircraft instead of sending all at one point
+- BML-U, Rail Beam and Railgun Spheres go for ships, aircraft and land targets first, with at least half of the salvo. Missiles in the air get what is left
+- BML-U: turns less hard against aircraft (35 g instead of 400), so a last moment dodge can beat it
+- CIWS: twice the range (1.6 nm), twice the rate of fire, faster rounds that bend after their missile
+
+Other
+- The hits a PW-Mk.I can still take stand behind its name: PW-Mk.I [15/15]
+- Fixed: weapons did not reload while the aircraft was not flying, on a deck for example
+- Less lag with a BML-U salvo in the air
+
 ## 0.47.1 (2026-12-31)
 
 - Removed: the Fleet of Fog changes of 0.47.0, they were not meant for this mod
