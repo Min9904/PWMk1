@@ -45,6 +45,8 @@ internal static class SvEffects
     internal static void Forget()
     {
         roots.Clear();
+        broken.Clear();
+        failed.Clear();
         foreach (var m in plain.Values) if (m) Object.Destroy(m);
         plain.Clear();
     }
@@ -87,6 +89,8 @@ internal static class SvEffects
             case ParticleSystemRenderer p:
                 var ps = p.GetComponent<ParticleSystem>();
                 if (!ps || ps.particleCount == 0) return false;
+                // a layer that shows nothing (the root of the nuclear cloud): Unity makes room for its corners, never fills them in, and reports an "abnormal mesh" every frame (0.46.1)
+                if (p.renderMode == ParticleSystemRenderMode.None || p.renderMode == ParticleSystemRenderMode.Mesh && !p.mesh) return false;
                 mesh = Baked();
                 p.BakeMesh(mesh, cam, ParticleSystemBakeMeshOptions.BakeRotationAndScale | ParticleSystemBakeMeshOptions.BakePosition);
                 break;
@@ -110,8 +114,8 @@ internal static class SvEffects
             default:
                 return false;
         }
-        if (!mesh || mesh.vertexCount == 0) return false;
-        if (mesh == baked && Impossible(mesh.bounds, r)) return false;
+        if (!mesh) return false;
+        if (mesh.vertexCount == 0) { if (mesh == baked) Failed(r); return false; }
         Material mat = r is ParticleSystemRenderer && !IsSprite(src) ? src : Plain(src);
         if (!mat || !mat.SetPass(0)) return false;
         Graphics.DrawMeshNow(mesh, at);
@@ -119,19 +123,21 @@ internal static class SvEffects
     }
 
     static readonly HashSet<int> broken = new();
+    static readonly Dictionary<int, int> failed = new();
     /// <summary>
-    /// Unity now and then hands out a baked shape with points at 1e31 and more: with Sensor View on after an EUFB it was the same every frame, 379 errors in a minute (12-30), and the game
-    /// showed them on its next loading screen. Such a renderer is left out from then on; the log says which one it was.
+    /// Something to draw, and yet no corners: that is how a shape Unity could not bake comes back (it logs an "abnormal mesh" error and empties the mesh, so its size says nothing). The game
+    /// collects those errors and shows them on its next loading screen. After three such frames the renderer is left out; the log says which one it was.
     /// </summary>
-    static bool Impossible(Bounds b, Renderer r)
+    static void Failed(Renderer r)
     {
-        float far = b.center.magnitude + b.extents.magnitude;
-        if (far < 1e9f) return false;                                       // "not a number" is never smaller, so it does not get out here
-        broken.Add(r.GetInstanceID());
+        int id = r.GetInstanceID();
+        failed.TryGetValue(id, out int times);
+        failed[id] = ++times;
+        if (times < 3) return;
+        broken.Add(id);
         string name = r.name;
         for (var t = r.transform.parent; t; t = t.parent) name = t.name + "/" + name;
-        Entry.Log?.LogWarning($"Sensor View: broken shape left out: {r.GetType().Name} {name}, {(r is ParticleSystemRenderer p ? p.renderMode + ", " + p.GetComponent<ParticleSystem>().particleCount + " particles" : "")} {b}");
-        return true;
+        Entry.Log?.LogWarning($"Sensor View: broken shape left out: {r.GetType().Name} {name}{(r is ParticleSystemRenderer p ? $", {p.renderMode}, {p.GetComponent<ParticleSystem>().particleCount} particles" : "")}");
     }
 
     static Mesh Baked()

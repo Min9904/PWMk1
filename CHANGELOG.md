@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.46.1 (2026-12-31)
+
+- Fixed: "abnormal mesh bounds" errors after a nuclear explosion with Sensor View on
+
 ## 0.46.0 (2026-12-30)
 
 - went insane
