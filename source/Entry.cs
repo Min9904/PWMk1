@@ -18,7 +18,7 @@ namespace PWMk1;
 public class Entry : IAnchorChainMod
 {
     public const string Guid = "local.pwmk1";
-    public const string Version = "0.46.1";
+    public const string Version = "0.47.0";
 
     internal const float MaxSpeedKnots = 1728f;                 // 3200 km/h
     internal const float MaxSpeedMs = MaxSpeedKnots * 0.514444f;
@@ -94,6 +94,8 @@ public class Entry : IAnchorChainMod
                 try { harmony.CreateClassProcessor(depth).Patch(); } catch (Exception e) { Log.LogWarning(depth.Name + " off: " + e.Message); }
             foreach (var instant in new[] { typeof(InstantNamePatch), typeof(InstantCrewPatch) })
                 try { harmony.CreateClassProcessor(instant).Patch(); } catch (Exception e) { Log.LogWarning(instant.Name + " off: " + e.Message); }
+            foreach (var fog in new[] { typeof(FogAimPatch), typeof(FogLaunchPatch), typeof(FogFlightPatch) })
+                try { harmony.CreateClassProcessor(fog).Patch(); } catch (Exception e) { Log.LogWarning(fog.Name + " off: " + e.Message); }
             try { harmony.CreateClassProcessor(typeof(JumpButtonPatch)).Patch(); } catch (Exception e) { Log.LogWarning("teleport button off: " + e.Message); }
             foreach (var course in new[] { typeof(NoApproachPatch), typeof(ApproachTaskPatch) })
                 try { harmony.CreateClassProcessor(course).Patch(); } catch (Exception e) { Log.LogWarning(course.Name + " off: " + e.Message); }
@@ -148,6 +150,8 @@ internal static class SpeedClampPatch
         catch (Exception e) { Entry.Log?.LogWarning("computer pilot: " + e); }
         try { AegisMission.Tick(__instance._aircraft); }
         catch (Exception e) { Entry.Log?.LogWarning("Aegis mission: " + e.Message); }
+        try { FogFury.Tick(__instance._aircraft); }
+        catch (Exception e) { Entry.Log?.LogWarning("Fleet of Fog: " + e.Message); }
         try { EmberTrail.Tick(__instance._aircraft); }
         catch (Exception e) { Entry.Log?.LogWarning("ember trail: " + e.Message); }
         try { Surfaces.Tick(__instance._aircraft, __instance.Velocity * 1.94384f); }
@@ -262,8 +266,22 @@ internal static class HitPointsPatch
 {
     internal static int HitsToKill = 15;
 
-    sealed class Counter { public int Hits; }
+    sealed class Counter { public int Hits; public float Part; }
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Aircraft, Counter> Hits = new();
+
+    /// <summary>A part of a hit, or more than one (the Fog's beams, FogFury.cs).</summary>
+    internal static void Take(Aircraft pw, float part, string what)
+    {
+        if (!DM._canKill || DM._godMode && pw.IsPlayerUnit || pw.IsDestroyed || pw._externalDestructionNotified) return;
+        Counter c = Hits.GetOrCreateValue(pw);
+        c.Part += part;
+        int whole = (int)(c.Part + 1e-4f);
+        if (whole < 1) return;
+        c.Part -= whole;
+        c.Hits += whole;
+        Entry.Log?.LogInfo($"PW-Mk1 {pw.name}: {what}, hit {c.Hits}/{HitsToKill}");
+        if (c.Hits >= HitsToKill) pw.notifyOfExternalDestruction();
+    }
 
     static bool Prefix(Aircraft __instance)
     {

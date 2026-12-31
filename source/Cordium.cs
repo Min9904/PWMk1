@@ -61,7 +61,7 @@ internal sealed class Cordium : MonoBehaviour
     const float M=BossWeapons.M;
     const int Group=3;
     const float Search=SwarmSpreadPatch.Vicinity*1852*M;            // 10 nm as for the BML-U (0.42.0, was 12 km)
-    internal const float Start=46000;   // metres from the aim point where they come in (was 20.5 km until 0.41.0): never nearer than 15 nm to a target at the edge of the search
+    internal const float Start=60*1852;   // metres from the aim point where they come in (0.47.0, was 46 km): never nearer than 50 nm to a target, at the edge of the search too
     static readonly Dictionary<Missile,Cordium> active=new();
     static readonly Dictionary<WeaponSystem,Cordium> loading=new();
     sealed class Flight
@@ -164,6 +164,7 @@ internal sealed class Cordium : MonoBehaviour
     {
         if(!active.TryGetValue(m,out var wave)) return false;
         var f=wave.flights[m];
+        NeedleRadar.Step(m);                             // its radar is on all the way (0.47.0)
         if(!wave.Valid(f.target)) f.target=wave.Pick(f.index);
         var t=f.target;
         if(m.CurrentIntendedTargetObject!=t)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.47.0 (2026-12-31)
+
+- Calamity: the missiles start at least 50 nm away from their targets, and their radars are on all the way
+- Fleet of Fog ships (the mod Fog Yamato) go all out against the PW-Mk.I: salvo after salvo of missiles, and every gun they have, main guns too
+
 ## 0.46.1 (2026-12-31)
 
 - Fixed: "abnormal mesh bounds" errors after a nuclear explosion with Sensor View on
